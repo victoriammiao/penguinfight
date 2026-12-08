@@ -14,6 +14,9 @@ window.MochiDiorama3D = (function () {
     let containerEl = null;
     let initialized = false;
     let active = true;
+    let paused = false;
+    let viewW = 1200, viewH = 680;
+    const _projVec = new THREE.Vector3();
     let currentState = null;
     let onRoomClickCb = null;
     let onProjectCb = null;
@@ -882,12 +885,33 @@ window.MochiDiorama3D = (function () {
         );
     }
 
+    function makeContactShadowMesh(radius = 0.34) {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+        g.addColorStop(0, 'rgba(38,24,12,0.42)');
+        g.addColorStop(0.65, 'rgba(38,24,12,0.18)');
+        g.addColorStop(1, 'rgba(38,24,12,0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(c);
+        const mesh = new THREE.Mesh(
+            new THREE.CircleGeometry(radius, 20),
+            new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = 0.015;
+        return mesh;
+    }
+
     function mountLoadedGuguModel(model, proceduralBody) {
         const wrapper = new THREE.Group();
         model.traverse((o) => {
             if (o.isMesh) {
-                o.castShadow = true;
-                o.receiveShadow = true;
+                /* Disable heavy 50k-tri shadow pass on sculpted FBX; soft contact shadow disc handles grounding */
+                o.castShadow = false;
+                o.receiveShadow = false;
                 const mats = Array.isArray(o.material) ? o.material : [o.material];
                 mats.forEach((m) => {
                     if (!m) return;
@@ -912,6 +936,7 @@ window.MochiDiorama3D = (function () {
         const center = box2.getCenter(new THREE.Vector3());
         model.position.set(-center.x, -box2.min.y, -center.z);
         wrapper.add(model);
+        wrapper.add(makeContactShadowMesh(0.34));
 
         proceduralBody.visible = false;
         mMouseBody.add(wrapper);
@@ -1386,11 +1411,11 @@ window.MochiDiorama3D = (function () {
 
     function resize() {
         if (!initialized || !containerEl) return;
-        const w = containerEl.clientWidth || 1200;
-        const h = containerEl.clientHeight || 680;
-        camera.aspect = w / h;
+        viewW = containerEl.clientWidth || 1200;
+        viewH = containerEl.clientHeight || 680;
+        camera.aspect = viewW / viewH;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        renderer.setSize(viewW, viewH);
     }
 
     function updateGateVisual(gateObj, status) {
@@ -1486,16 +1511,14 @@ window.MochiDiorama3D = (function () {
         return cur + diff * alpha;
     }
 
-    function projectPoint(vec3) {
-        const v = vec3.clone().project(camera);
-        const w = renderer.domElement.clientWidth;
-        const h = renderer.domElement.clientHeight;
-        return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: v.z < 1 };
+    function projectPoint(x, y, z) {
+        _projVec.set(x, y, z).project(camera);
+        return { x: (_projVec.x * 0.5 + 0.5) * viewW, y: (-_projVec.y * 0.5 + 0.5) * viewH, visible: _projVec.z < 1 };
     }
 
     function animate() {
         requestAnimationFrame(animate);
-        if (!active) return;
+        if (!active || paused || document.hidden) return;
 
         const now = performance.now() * 0.001;
 
@@ -1590,19 +1613,17 @@ window.MochiDiorama3D = (function () {
 
         renderer.render(scene, camera);
 
-        // Emit world-space 2D coordinates for pickup cards right beside 3D items!
+        // Emit world-space 2D coordinates for pickup cards right beside 3D items (zero allocations)
         if (onProjectCb && currentState) {
             const anchors = {};
             for (const [id, mesh] of Object.entries(worldItemMeshes)) {
                 if (mesh.visible) {
-                    const p = mesh.position.clone();
-                    p.y += 0.45;
-                    anchors[id] = projectPoint(p);
+                    anchors[id] = projectPoint(mesh.position.x, mesh.position.y + 0.45, mesh.position.z);
                 }
             }
             const bp = NODE_POS.gugu_den;
-            anchors['__burrow__'] = projectPoint(new THREE.Vector3(bp.x + 0.85, bp.y + 0.75, bp.z));
-            onProjectCb(anchors);
+            anchors['__burrow__'] = projectPoint(bp.x + 0.85, bp.y + 0.75, bp.z);
+            onProjectCb(anchors, viewW, viewH);
         }
     }
 
@@ -1627,6 +1648,7 @@ window.MochiDiorama3D = (function () {
     }
 
     function setPreviewRoom(roomId) { previewRoomId = roomId; refreshRoomHighlights(); }
+    function setPaused(p) { paused = !!p; if (!paused && initialized && renderer && scene && camera) renderer.render(scene, camera); }
     function setCameraMode(mode) { camMode = (mode === 'overview') ? 'overview' : 'follow'; applyCameraGoalForState(false); return camMode; }
     function getCameraMode() { return camMode; }
     function resetCamera() { applyCameraGoalForState(false); }
@@ -1641,19 +1663,19 @@ window.MochiDiorama3D = (function () {
             scene.background = new THREE.Color(0xe6d9c1);
             scene.fog = new THREE.Fog(0xe6d9c1, 32, 60);
 
-            const w = container.clientWidth || 1200;
-            const h = container.clientHeight || 680;
-            camera = new THREE.PerspectiveCamera(35, w / h, 0.5, 90);
+            viewW = container.clientWidth || 1200;
+            viewH = container.clientHeight || 680;
+            camera = new THREE.PerspectiveCamera(35, viewW / viewH, 0.5, 90);
             updateCameraPos();
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-            renderer.setSize(w, h);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+            renderer.setSize(viewW, viewH);
             renderer.outputEncoding = THREE.sRGBEncoding;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 0.90;
             renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.shadowMap.type = THREE.PCFShadowMap;
             container.innerHTML = '';
             container.appendChild(renderer.domElement);
 
@@ -1685,5 +1707,5 @@ window.MochiDiorama3D = (function () {
         }
     }
 
-    return { init, syncState, resetCamera, resize, setCameraMode, getCameraMode, setPreviewRoom };
+    return { init, syncState, resetCamera, resize, setCameraMode, getCameraMode, setPreviewRoom, setPaused };
 })();
