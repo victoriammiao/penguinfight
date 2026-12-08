@@ -632,7 +632,7 @@ web_page_html(Html) :-
 '<script src="/fflate.min.js"></script>',
 '<script src="/FBXLoader.js"></script>',
 '<script src="/GLTFLoader.js"></script>',
-'<script src="/diorama_3d.js?v=perf1"></script>',
+'<script src="/diorama_3d.js?v=perf3"></script>',
 '<script>',
 'const ROOM_LABELS = {study_shelf:"Study Shelf",sofa_top:"Sofa Top",counter_top:"Kitchen Counter",study_floor:"Study Floor",living_floor:"Living Room",kitchen_floor:"Kitchen Floor",hallway:"Hallway",tatami_floor:"Tatami Floor",gugu_den:"Gugu''s Den"};',
 'const RECIPES = {flash_decoy:["foil_scrap","rubber_band"],wheel_jammer:["cotton_tuft","paperclip"],switch_hook:["paperclip","rubber_band"]};',

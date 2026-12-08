@@ -166,7 +166,7 @@ item_spec(rubber_band,     'Elastic Rubber Band',  5, material,
 item_spec(flash_decoy,     'Flash Decoy Marble',  10, gadget,
     'Blinds Kumo-Cam Drone for 2 turns & clears room scan lock! (10g)').
 item_spec(wheel_jammer,    'Wheel & Gate Jammer', 20, gadget,
-    'Jams Maru-Bot for 2 turns (if nearby), OR wedges a closed smart gate permanently! (20g)').
+    'Jams Maru-Bot for 2 full turns (if nearby), OR permanently wedges an adjacent smart gate in place! (20g)').
 item_spec(switch_hook,     'Breaker Switch Hook', 15, gadget,
     'Trips the Smart Hub breaker at Hallway, OR toggles an adjacent unjammed smart gate! (15g)').
 
@@ -488,6 +488,7 @@ perform_player_action(drop(Item), ConsumesTurn, Msg) :-
     inventory(Inv),
     ( select(item(Item, _, Cat), Inv, RestInv)
     -> retractall(inventory(_)), assertz(inventory(RestInv)),
+       retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
        gugu_at(Place),
        ( (Place == gugu_den, Cat == supply)
        -> delivered_items(Del),
@@ -551,13 +552,11 @@ perform_player_action(use(flash_decoy), ConsumesTurn, Msg) :- !,
     inventory(Inv),
     ( select(item(flash_decoy, _, _), Inv, RestInv)
     -> retractall(inventory(_)), assertz(inventory(RestInv)),
-       gugu_at(Here),
-       retractall(room_scanned(Here)),
-       drone_at(DPos),
-       retractall(room_scanned(DPos)),
+       retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
+       retractall(room_scanned(_)),
        retractall(drone_stun(_)), assertz(drone_stun(2)),
        adjust_alert(-10),
-       Msg = 'FLASH! Gugu tossed the Flash Decoy! Kumo-Cam is blinded for 2 turns and scan locks were cleared!',
+       Msg = 'FLASH! Gugu tossed the Flash Decoy! Kumo-Cam is blinded for 2 full turns and all scan locks were cleared!',
        ConsumesTurn = true
     ;  Msg = 'Gugu does not have a flash_decoy (craft from foil_scrap + rubber_band).',
        ConsumesTurn = false
@@ -570,15 +569,23 @@ perform_player_action(use(wheel_jammer), ConsumesTurn, Msg) :- !,
        roomba_at(RPos),
        ( (Here == RPos ; floor_link(Here, RPos) ; gate_link(Here, RPos))
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
           retractall(roomba_stun(_)), assertz(roomba_stun(2)),
-          Msg = 'CLANK! Gugu jammed Maru-Bot''s wheels with the cotton-wire jammer! Maru-Bot is immobilized for 2 turns!',
+          Msg = 'CLANK! Gugu jammed Maru-Bot''s wheels with the cotton-wire jammer! Maru-Bot is immobilized for 2 full turns!',
           ConsumesTurn = true
        ;  ( gate_link(Here, Other), is_gate_closed(Here, Other), \+ is_gate_jammed(Here, Other) )
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
           set_gate_jammed(Here, Other),
-          format(atom(Msg), 'WEDGED! Gugu permanently jammed the closed smart gate (~w <-> ~w)!', [Here, Other]),
+          format(atom(Msg), 'WEDGED! Gugu permanently jammed the CLOSED smart gate (~w <-> ~w) shut!', [Here, Other]),
           ConsumesTurn = true
-       ;  Msg = 'No Maru-Bot nearby and no adjacent CLOSED smart gate to jam here!',
+       ;  ( gate_link(Here, Other), is_gate_open(Here, Other), \+ is_gate_jammed(Here, Other) )
+       -> retractall(inventory(_)), assertz(inventory(RestInv)),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
+          set_gate_jammed(Here, Other),
+          format(atom(Msg), 'WEDGED! Gugu permanently propped the OPEN smart gate (~w <-> ~w) so Kumo-Cam cannot close it!', [Here, Other]),
+          ConsumesTurn = true
+       ;  Msg = 'No Maru-Bot nearby and no adjacent unjammed smart gate here!',
           ConsumesTurn = false
        )
     ;  Msg = 'Gugu does not have a wheel_jammer (craft from cotton_tuft + paperclip).',
@@ -591,17 +598,23 @@ perform_player_action(use(switch_hook), ConsumesTurn, Msg) :- !,
     -> gugu_at(Here),
        ( (Here == hallway, hub_status(online))
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
           retractall(hub_status(_)), assertz(hub_status(offline)),
+          retractall(room_scanned(_)),
           adjust_alert(-15),
-          Msg = 'CLICK! Gugu hooked the Hallway breaker! HomeOS Smart Hub is now OFFLINE — gates cannot be remotely operated until Kumo-Cam reboots it!',
+          Msg = 'CLICK! Gugu tripped the Hallway Smart Hub OFFLINE! Maru-Bot halted, scan locks cleared & gates disabled until Kumo-Cam reboots it!',
           ConsumesTurn = true
-       ;  ( gate_link(Here, Other), \+ is_gate_jammed(Here, Other) )
+       ;  ( gate_link(Here, Other), is_gate_closed(Here, Other), \+ is_gate_jammed(Here, Other) )
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
-          ( is_gate_open(Here, Other)
-          -> set_gate_state(Here, Other, closed), NewSt = closed
-          ;  set_gate_state(Here, Other, open), NewSt = open
-          ),
-          format(atom(Msg), 'CLICK! Gugu hooked the manual release and set gate (~w <-> ~w) to ~w!', [Here, Other, NewSt]),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
+          set_gate_state(Here, Other, open),
+          format(atom(Msg), 'CLICK! Gugu hooked the manual release and OPENED smart gate (~w <-> ~w)!', [Here, Other]),
+          ConsumesTurn = true
+       ;  ( gate_link(Here, Other), is_gate_open(Here, Other), \+ is_gate_jammed(Here, Other) )
+       -> retractall(inventory(_)), assertz(inventory(RestInv)),
+          retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
+          set_gate_state(Here, Other, closed),
+          format(atom(Msg), 'CLICK! Gugu hooked the manual release and CLOSED smart gate (~w <-> ~w)!', [Here, Other]),
           ConsumesTurn = true
        ;  Msg = 'Use switch_hook at hallway (to trip the Smart Hub) or next to an unjammed Smart Gate (living_floor / kitchen_floor / tatami_floor)!',
           ConsumesTurn = false
@@ -731,7 +744,6 @@ check_post_ai_conditions.
  * ============================================================================ */
 
 ai_turn :-
-    tick_stun_timers,
     determine_desired_goal(DesiredPhase, DesiredGoals, GoalDesc),
     ai_phase(OldPhase),
     current_plan(CachedPlan),
@@ -740,7 +752,8 @@ ai_turn :-
     -> retractall(ai_phase(_)), assertz(ai_phase(DesiredPhase)),
        replan_with_backup(DesiredPhase, DesiredGoals, GoalDesc, ReplanReason)
     ;  execute_next_validated_action(DesiredPhase, DesiredGoals, GoalDesc)
-    ).
+    ),
+    tick_stun_timers.
 
 tick_stun_timers :-
     drone_stun(DS),
@@ -803,6 +816,9 @@ check_plan_replan_needed(_, phase2_contain, Plan, 'Obsolete Plan: Gate G1 seal n
     \+ is_gate_jammed(living_floor, tatami_floor),
     \+ member(close_gate(_, living_floor, tatami_floor), Plan),
     \+ member(close_gate(_, tatami_floor, living_floor), Plan), !.
+check_plan_replan_needed(_, _, Plan, 'Obsolete Plan: Smart Hub tripped OFFLINE — aborting to reboot Hub') :-
+    hub_status(offline),
+    \+ member(reboot_hub(_, _), Plan), !.
 check_plan_replan_needed(_, _, _, none).
 
 /* Execute next step of cached plan with strict live precondition validation */
@@ -894,7 +910,7 @@ execute_local_backup_patrol(Reason, GoalDesc) :-
        Act = patrol_drone(kumo_cam, DPos, Pick),
        format(atom(Msg), '[Backup Tier 2] Kumo-Cam autonomously patrolled from ~w to ~w.', [DPos, Pick]),
        log_event(Msg)
-    ;  roomba_stun(0), roomba_at(RPos)
+    ;  roomba_stun(0), hub_status(online), roomba_at(RPos)
     -> findall(Next, roomba_passable_neighbor(RPos, Next), FloorNeighbors),
        ( FloorNeighbors \= []
        -> random_member(Pick, FloorNeighbors),
@@ -926,6 +942,7 @@ validate_pddl_action(fly_drone(_, From, To), Result) :- !,
 
 validate_pddl_action(move_roomba_free(_, From, To), Result) :- !,
     ( roomba_stun(S), S > 0  -> Result = illegal('Maru-Bot wheels are jammed')
+    ; \+ hub_status(online)  -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
     ; \+ roomba_at(From)     -> Result = illegal('Maru-Bot is no longer at expected room')
     ; \+ floor_link(From, To)-> Result = illegal('No open floor corridor')
     ; Result = valid
@@ -933,6 +950,7 @@ validate_pddl_action(move_roomba_free(_, From, To), Result) :- !,
 
 validate_pddl_action(move_roomba_gated(_, From, To), Result) :- !,
     ( roomba_stun(S), S > 0  -> Result = illegal('Maru-Bot wheels are jammed')
+    ; \+ hub_status(online)  -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
     ; \+ roomba_at(From)     -> Result = illegal('Maru-Bot is no longer at expected room')
     ; \+ gate_link(From, To) -> Result = illegal('Not a smart gate link')
     ; \+ is_gate_open(From, To) -> Result = illegal('Smart pet-gate is CLOSED')
@@ -961,6 +979,7 @@ validate_pddl_action(close_gate(_, R1, R2), Result) :- !,
 
 validate_pddl_action(scan_room(_, R), Result) :- !,
     ( drone_stun(S), S > 0 -> Result = illegal('Kumo-Cam Drone is blinded')
+    ; \+ hub_status(online)-> Result = illegal('Smart Hub is OFFLINE (scanner disabled)')
     ; \+ drone_at(R)       -> Result = illegal('Kumo-Cam is not in target room')
     ; room_scanned(R)      -> Result = illegal('Room is already scanned')
     ; Result = valid
@@ -968,6 +987,7 @@ validate_pddl_action(scan_room(_, R), Result) :- !,
 
 validate_pddl_action(vacuum_item(_, Item, R), Result) :- !,
     ( roomba_stun(S), S > 0 -> Result = illegal('Maru-Bot wheels are jammed')
+    ; \+ hub_status(online) -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
     ; \+ roomba_at(R)       -> Result = illegal('Maru-Bot is not in target room')
     ; \+ item_at(Item, R)   -> Result = illegal('Target snack was already taken by Gugu!')
     ; \+ room_scanned(R)    -> Result = illegal('Room scan lock lost (needs Kumo-Cam)')
@@ -976,6 +996,7 @@ validate_pddl_action(vacuum_item(_, Item, R), Result) :- !,
 
 validate_pddl_action(contain_gugu(_, R), Result) :- !,
     ( roomba_stun(S), S > 0 -> Result = illegal('Maru-Bot wheels are jammed')
+    ; \+ hub_status(online) -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
     ; \+ roomba_at(R)       -> Result = illegal('Maru-Bot is not in target room')
     ; \+ gugu_at(R)        -> Result = illegal('Gugu already fled the room!')
     ; gugu_hidden(true)    -> Result = illegal('Gugu is hidden in a celadon teacup cover!')

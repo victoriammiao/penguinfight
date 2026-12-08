@@ -1270,11 +1270,14 @@ window.MochiDiorama3D = (function () {
             g.add(strip);
         });
 
-        // Golden wavy potato chip emblem on front & back
-        [0.135, -0.135].forEach(cz => {
-            const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 16), chipMat);
+        // Golden diagonal stripe & wavy potato chip emblem on front & back
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.28), crimpMat);
+        stripe.position.set(0, -0.02, 0);
+        g.add(stripe);
+        [0.145, -0.145].forEach(cz => {
+            const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.024, 16), chipMat);
             badge.rotation.x = Math.PI / 2;
-            badge.scale.set(1.15, 0.85, 1);
+            badge.scale.set(1.22, 0.85, 1);
             badge.position.set(0, 0.02, cz);
             g.add(badge);
         });
@@ -1283,16 +1286,122 @@ window.MochiDiorama3D = (function () {
         return g;
     }
 
+    function createPaperclipMesh() {
+        // Recognizable elongated bent steel Paperclip (回形针)
+        const g = new THREE.Group();
+        const pts = [
+            new THREE.Vector3(-0.07, -0.12, 0),
+            new THREE.Vector3(-0.07,  0.14, 0),
+            new THREE.Vector3(-0.04,  0.22, 0),
+            new THREE.Vector3( 0.04,  0.22, 0),
+            new THREE.Vector3( 0.07,  0.14, 0),
+            new THREE.Vector3( 0.07, -0.16, 0),
+            new THREE.Vector3( 0.03, -0.25, 0),
+            new THREE.Vector3(-0.06, -0.25, 0),
+            new THREE.Vector3(-0.11, -0.16, 0),
+            new THREE.Vector3(-0.11,  0.19, 0),
+            new THREE.Vector3(-0.05,  0.28, 0),
+            new THREE.Vector3( 0.06,  0.28, 0),
+            new THREE.Vector3( 0.11,  0.19, 0),
+            new THREE.Vector3( 0.11, -0.08, 0)
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+        const wireMat = new THREE.MeshStandardMaterial({ color: 0xbcc8d2, metalness: 0.72, roughness: 0.24 });
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.022, 8, false), wireMat);
+        mesh.castShadow = true;
+        g.add(mesh);
+        g.rotation.set(0.35, 0.2, 0.42);
+        g.scale.setScalar(1.18);
+        return g;
+    }
+
+    function createRubberBandMesh() {
+        // Recognizable thin wavy Elastic Rubber Band (橡皮筋)
+        const g = new THREE.Group();
+        const pts = [];
+        const N = 24;
+        for (let i = 0; i < N; i++) {
+            const a = (i / N) * Math.PI * 2;
+            const rx = 0.27 + Math.sin(a * 2.0) * 0.035;
+            const rz = 0.17 + Math.cos(a * 3.0) * 0.025;
+            const ry = Math.sin(a * 2.0 + 0.6) * 0.045;
+            pts.push(new THREE.Vector3(Math.cos(a) * rx, ry, Math.sin(a) * rz));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts, true);
+        const mat = new THREE.MeshStandardMaterial({ color: 0xde6f54, roughness: 0.80, metalness: 0.02 });
+        const band = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.022, 8, true), mat);
+        band.castShadow = true;
+        g.add(band);
+        g.rotation.set(0.45, 0.25, 0.20);
+        g.scale.setScalar(1.08);
+        return g;
+    }
+
+    function createCottonTuftMesh() {
+        // Recognizable soft fluffy Cotton Tuft (蓬松棉花团)
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0xfbf7ef, roughness: 0.98 });
+        const puffs = [
+            [ 0.00,  0.03,  0.00, 0.16],
+            [-0.12, -0.01,  0.05, 0.13],
+            [ 0.13,  0.00,  0.04, 0.13],
+            [ 0.02,  0.11, -0.04, 0.12],
+            [-0.08,  0.08, -0.07, 0.11],
+            [ 0.09, -0.04, -0.09, 0.11],
+            [-0.03, -0.05,  0.11, 0.10]
+        ];
+        puffs.forEach(([x, y, z, r]) => {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            g.add(m);
+        });
+        g.scale.setScalar(1.12);
+        return g;
+    }
+
+    function createFoilScrapMesh() {
+        // Recognizable twisted Shiny Candy Foil Wrapper (糖果锡纸包装)
+        const g = new THREE.Group();
+        const foilMat   = new THREE.MeshStandardMaterial({ color: 0xd6e6f2, metalness: 0.78, roughness: 0.22 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0x5ca4d6, metalness: 0.55, roughness: 0.30 });
+
+        // Crinkled center candy wrapper body
+        const center = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 7), foilMat);
+        center.rotation.z = Math.PI / 2;
+        center.scale.set(1.0, 1.0, 0.75);
+        center.castShadow = true;
+        g.add(center);
+
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.116, 0.08, 7), stripeMat);
+        stripe.rotation.z = Math.PI / 2;
+        stripe.scale.set(1.0, 1.0, 0.76);
+        g.add(stripe);
+
+        // Two twisted fan-shaped foil wrapper tails on left & right
+        [-1, 1].forEach(side => {
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.18, 5), foilMat);
+            tail.rotation.z = side * Math.PI / 2;
+            tail.scale.set(1.0, 1.0, 0.42);
+            tail.position.set(side * 0.20, 0, 0);
+            tail.castShadow = true;
+            g.add(tail);
+        });
+
+        g.rotation.set(0.30, 0.40, 0.18);
+        g.scale.setScalar(1.15);
+        return g;
+    }
+
     function createWorldItemMesh(id) {
         const wrap = new THREE.Group();
         let inner;
         if (id === 'dried_fish') inner = createDriedFishMesh();
         else if (id === 'potato_chips') inner = createChipsBagMesh();
-        else if (id === 'foil_scrap') inner = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), new THREE.MeshStandardMaterial({ color: 0x9ec6de, metalness: 0.45, roughness: 0.38 }));
-        else if (id === 'cotton_tuft') inner = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.96 }));
-        else if (id === 'paperclip') inner = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.052, 8, 18), new THREE.MeshStandardMaterial({ color: 0x4b5c69, metalness: 0.55, roughness: 0.4 }));
-        else inner = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.060, 8, 16), new THREE.MeshStandardMaterial({ color: 0xd15672, roughness: 0.72 }));
-        inner.castShadow = true;
+        else if (id === 'foil_scrap') inner = createFoilScrapMesh();
+        else if (id === 'cotton_tuft') inner = createCottonTuftMesh();
+        else if (id === 'paperclip') inner = createPaperclipMesh();
+        else inner = createRubberBandMesh();
         wrap.add(inner);
         return wrap;
     }
@@ -1466,11 +1575,12 @@ window.MochiDiorama3D = (function () {
         mMouseBody.position.y = hidden ? -0.04 : 0.0;
         mMouseHead.rotation.x = hidden ? 0.18 : 0.0;
 
+        const hubOff = (s.hub_status === 'offline');
         mDroneStunRing.visible = s.drone_stun > 0;
-        mDroneLens.material.color.setHex(s.drone_stun > 0 ? 0xe6b422 : 0x5ae0d8);
-        mDroneCone.visible = s.drone_stun === 0;
+        mDroneLens.material.color.setHex((s.drone_stun > 0 || hubOff) ? 0xe6b422 : 0x5ae0d8);
+        mDroneCone.visible = (s.drone_stun === 0 && !hubOff);
         mRoombaStunFluff.visible = s.roomba_stun > 0;
-        mRoombaLed.material.color.setHex(s.roomba_stun > 0 ? 0xe74c3c : 0x2ecc71);
+        mRoombaLed.material.color.setHex((s.roomba_stun > 0 || hubOff) ? 0xe74c3c : 0x2ecc71);
 
         updateGateVisual(gateG1, s.gate_g1);
         updateGateVisual(gateG2, s.gate_g2);

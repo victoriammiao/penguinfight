@@ -55,12 +55,13 @@
         )
     )
 
-    ;; 2. Maru-Bot Roomba moves along an ungated floor corridor
+    ;; 2. Maru-Bot Roomba moves along an ungated floor corridor (requires Smart Hub)
     (:action move_roomba_free
         :parameters (?b - roomba ?from ?to - room)
         :precondition (and
             (at_roomba ?b ?from)
             (floor_link ?from ?to)
+            (hub_online)
             (roomba_ready ?b)
         )
         :effect (and
@@ -69,13 +70,14 @@
         )
     )
 
-    ;; 3. Maru-Bot Roomba moves through an OPEN smart pet-gate
+    ;; 3. Maru-Bot Roomba moves through an OPEN smart pet-gate (requires Smart Hub)
     (:action move_roomba_gated
         :parameters (?b - roomba ?from ?to - room)
         :precondition (and
             (at_roomba ?b ?from)
             (gate_link ?from ?to)
             (gate_open ?from ?to)
+            (hub_online)
             (roomba_ready ?b)
         )
         :effect (and
@@ -122,12 +124,13 @@
         )
     )
 
-    ;; 6. Drone scans a room to provide target lock for Roomba
+    ;; 6. Drone scans a room to provide target lock for Roomba (requires Smart Hub)
     (:action scan_room
         :parameters (?d - drone ?r - room)
         :precondition (and
             (at_drone ?d ?r)
             (room_unscanned ?r)
+            (hub_online)
             (drone_ready ?d)
         )
         :effect (and
@@ -136,13 +139,14 @@
         )
     )
 
-    ;; 7. Roomba vacuums a target snack in a Drone-scanned room (Phase 1 / Backup)
+    ;; 7. Roomba vacuums a target snack in a Drone-scanned room (requires Smart Hub)
     (:action vacuum_item
         :parameters (?b - roomba ?i - item ?r - room)
         :precondition (and
             (at_roomba ?b ?r)
             (item_at ?i ?r)
             (room_scanned ?r)
+            (hub_online)
             (roomba_ready ?b)
         )
         :effect (and
@@ -151,7 +155,7 @@
         )
     )
 
-    ;; 8. Roomba gently scoops Gugu into the humane catch-box (Phase 2)
+    ;; 8. Roomba gently scoops Gugu into the humane catch-box (requires Smart Hub)
     (:action contain_gugu
         :parameters (?b - roomba ?r - room)
         :precondition (and
@@ -159,6 +163,7 @@
             (gugu_at ?r)
             (gugu_free)
             (room_scanned ?r)
+            (hub_online)
             (roomba_ready ?b)
         )
         :effect (and
