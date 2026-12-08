@@ -1,0 +1,679 @@
+﻿/* SWI-Prolog Game Transcript — Gugu Penguin: HomeOS Heist */
+/* Loaded via: ?- [gugu_penguin]. */
+
+?- start.
+
+=====================================================================
+   GUGU PENGUIN: HOMEOS HEIST  (SWI-Prolog + PDDL STRIPS Edition)     
+=====================================================================
+You are Gugu, a tiny clever penguin girl in a penguin hoodie in a sunlit Japanese house!
+Goal (Win 1): Deliver BOTH dried_fish & potato_chips to den.
+Goal (Win 2): Deliver dried_fish AND trip the Hallway Smart Hub!
+Avoid: Maru-Bot vacuuming your snacks or scooping you into Catch-Box!
+
+Available Prolog commands:
+  start.               -- Start or restart the game.
+  start_web.           -- Launch visual 2.5D Web UI (localhost:8080).
+  n. s. e. w.          -- Move North / South / East / West.
+  up.  down.           -- Climb to high furniture / descend to floor.
+  take(Item).          -- Pick up an item (max carry 300g).
+  drop(Item).          -- Drop item (auto-delivers supplies in den).
+  deliver.             -- Deposit all carried supplies in den.
+  inv.                 -- Inspect inventory list, weights & recipes.
+  craft(Gadget).       -- Craft flash_decoy / wheel_jammer / switch_hook.
+  use(Gadget).         -- Use a crafted gadget against HomeOS.
+  hide.                -- Try hiding in a celadon teacup cover (random roll).
+  rest.                -- Wait 1 turn (restores +5 stamina in den).
+  look.  map.          -- Inspect current room and 2.5D house map.
+  debug_on. debug_off. -- Toggle live HomeOS PDDL planner trace.
+  instructions.        -- Show this command list again.
+  halt.                -- Quit SWI-Prolog.
+=====================================================================
+
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .D...]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .....]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw ..R..]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   G....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 0 | Homeowner in: 24 turns | Stamina: 24/24 | Carry: 0/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Gugu's Den (gugu_den)
+ Cozy cedar hideout beneath the tatami. Deliver snacks or rest (+6 stamina).
+ Items here: none
+ Exits: [up-tatami_floor]
+
+ > Gugu peeks out of her cozy hideout. Time to gather dried fish & chips!
+   HomeOS awakened in Cleaning Mode! Default joint plan computed.
+true.
+
+?- debug_on.
+[Debug] Live HomeOS PDDL planner trace ENABLED.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Initial Default Plan)
+ Status : Ready
+ Action : None
+ Queue  : [fly_drone(kumo_cam,study_shelf,sofa_top),fly_drone(kumo_cam,sofa_top,living_floor),fly_drone(kumo_cam,living_floor,kitchen_floor),move_roomba_free(maru_bot,hallway,tatami_floor),move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- up.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .D...]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .....]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw ..R..]-----[Tatmi G....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 1 | Homeowner in: 23 turns | Stamina: 23/24 | Carry: 0/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: [paperclip]
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu waddled up to Tatami Floor (Stamina -1).
+   [Kumo-Cam] Hovered smoothly from study_shelf to sofa_top.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : fly_drone(kumo_cam,study_shelf,sofa_top)
+ Queue  : [fly_drone(kumo_cam,sofa_top,living_floor),fly_drone(kumo_cam,living_floor,kitchen_floor),move_roomba_free(maru_bot,hallway,tatami_floor),move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- take(paperclip).
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .D...]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw ..R..]-----[Tatmi G....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 2 | Homeowner in: 22 turns | Stamina: 22/24 | Carry: 10/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: none
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu picked up Bent Paperclip (10g). Total carry weight: 10/300g.
+   [Kumo-Cam] Hovered smoothly from sofa_top to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : fly_drone(kumo_cam,sofa_top,living_floor)
+ Queue  : [fly_drone(kumo_cam,living_floor,kitchen_floor),move_roomba_free(maru_bot,hallway,tatami_floor),move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- w.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .....]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw G.R..]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 3 | Homeowner in: 21 turns | Stamina: 21/24 | Carry: 10/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Hallway (hallway)
+ Smart Hub breaker & Maru-Bot dock. North: Study · East: Tatami.
+ Items here: [rubber_band]
+ Exits: [e-tatami_floor,n-study_floor]
+
+ > Gugu waddled w to Hallway (Stamina -1).
+   [Kumo-Cam] Hovered smoothly from living_floor to kitchen_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : fly_drone(kumo_cam,living_floor,kitchen_floor)
+ Queue  : [move_roomba_free(maru_bot,hallway,tatami_floor),move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- take(rubber_band).
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .....]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw G....]-----[Tatmi ..R..]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 4 | Homeowner in: 20 turns | Stamina: 20/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Hallway (hallway)
+ Smart Hub breaker & Maru-Bot dock. North: Study · East: Tatami.
+ Items here: none
+ Exits: [e-tatami_floor,n-study_floor]
+
+ > Gugu picked up Elastic Rubber Band (5g). Total carry weight: 15/300g.
+   [Maru-Bot] Rolled across the floor from hallway to tatami_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : move_roomba_free(maru_bot,hallway,tatami_floor)
+ Queue  : [move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- craft(switch_hook).
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study ....$]-----[Livng .....]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw G....]-----[Tatmi ..R..]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 4 | Homeowner in: 20 turns | Stamina: 19/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Hallway (hallway)
+ Smart Hub breaker & Maru-Bot dock. North: Study · East: Tatami.
+ Items here: none
+ Exits: [e-tatami_floor,n-study_floor]
+
+ > Gugu quickly crafted Breaker Switch Hook from [paperclip,rubber_band]! (-1 stamina, ready to use!)
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : move_roomba_free(maru_bot,hallway,tatami_floor)
+ Queue  : [move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- inv.
+
+=== Gugu's Pouch (15/300g | Climb/Duct limit: <= 150g) ===
+  - switch_hook (Breaker Switch Hook, 15g, gadget): Trips the Smart Hub breaker at Hallway, OR toggles an adjacent unjammed smart gate! (15g)
+Crafting recipes (use craft(Gadget).):
+  * flash_decoy  = foil_scrap + rubber_band
+  * wheel_jammer = cotton_tuft + paperclip
+  * switch_hook  = paperclip + rubber_band
+
+true.
+
+?- n.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study G...$]-----[Livng ..R..]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 5 | Homeowner in: 19 turns | Stamina: 18/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Study Floor (study_floor)
+ Quiet wood floor under the bookshelf. Up: Study Shelf (<=150g).
+ Items here: [potato_chips]
+ Exits: [s-hallway,e-living_floor,up-study_shelf]
+
+ > Gugu waddled n to Study Floor (Stamina -1).
+   [Maru-Bot] Glided through the open smart gate from tatami_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : move_roomba_gated(maru_bot,tatami_floor,living_floor)
+ Queue  : [open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- take(potato_chips).
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study G....]-----[Livng .DR..]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 6 | Homeowner in: 18 turns | Stamina: 21/24 | Carry: 95/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase2_contain
+
+ Location: Study Floor (study_floor)
+ Quiet wood floor under the bookshelf. Up: Study Shelf (<=150g).
+ Items here: none
+ Exits: [s-hallway,e-living_floor,up-study_shelf]
+
+ > Gugu picked up Crispy Potato Chips (80g) and munched a crispy chip (+3 net stamina -> 21)! Carry: 95/300g.
+   [HomeOS Replan] Plan Evolution: phase1_clean -> phase2_contain -> Computed new 5-step joint plan.
+   [Kumo-Cam] Hovered smoothly from kitchen_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment Mode: Scan & Scoop Gugu))
+ Status : Plan Evolution: phase1_clean -> phase2_contain
+ Action : fly_drone(kumo_cam,kitchen_floor,living_floor)
+ Queue  : [fly_drone(kumo_cam,living_floor,study_floor),move_roomba_free(maru_bot,living_floor,study_floor),scan_room(kumo_cam,study_floor),contain_gugu(maru_bot,study_floor)]
+----------------------------------------------------------------
+true.
+
+?- s.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng ..R..]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw G....]-----[Tatmi .D...]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 7 | Homeowner in: 17 turns | Stamina: 20/24 | Carry: 95/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase2_contain
+
+ Location: Hallway (hallway)
+ Smart Hub breaker & Maru-Bot dock. North: Study · East: Tatami.
+ Items here: none
+ Exits: [e-tatami_floor,n-study_floor]
+
+ > Gugu waddled s to Hallway (Stamina -1).
+   [HomeOS Replan] Obsolete Plan: Gugu moved to a new room -> Computed new 6-step joint plan.
+   [Kumo-Cam] Hovered smoothly from living_floor to tatami_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment Mode: Scan & Scoop Gugu))
+ Status : Obsolete Plan: Gugu moved to a new room
+ Action : fly_drone(kumo_cam,living_floor,tatami_floor)
+ Queue  : [fly_drone(kumo_cam,tatami_floor,hallway),move_roomba_free(maru_bot,living_floor,study_floor),move_roomba_free(maru_bot,study_floor,hallway),scan_room(kumo_cam,hallway),contain_gugu(maru_bot,hallway)]
+----------------------------------------------------------------
+true.
+
+?- e.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .....]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi GDR..]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 8 | Homeowner in: 16 turns | Stamina: 19/24 | Carry: 95/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase2_contain
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: none
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu waddled e to Tatami Floor (Stamina -1).
+   [HomeOS Replan] Obsolete Plan: Gugu moved to a new room -> Computed new 3-step joint plan.
+   [Maru-Bot] Glided through the open smart gate from living_floor to tatami_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment Mode: Scan & Scoop Gugu))
+ Status : Obsolete Plan: Gugu moved to a new room
+ Action : move_roomba_gated(maru_bot,living_floor,tatami_floor)
+ Queue  : [scan_room(kumo_cam,tatami_floor),contain_gugu(maru_bot,tatami_floor)]
+----------------------------------------------------------------
+true.
+
+?- down.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .D...]==CLSD ==[Kitcn ....$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi ..R..]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   G....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 9 | Homeowner in: 15 turns | Stamina: 21/24 | Carry: 95/300g | Alert: 10%
+ Delivered to Den: [] | HomeOS Mode: phase1_clean
+
+ Location: Gugu's Den (gugu_den)
+ Cozy cedar hideout beneath the tatami. Deliver snacks or rest (+6 stamina).
+ Items here: none
+ Exits: [up-tatami_floor]
+
+ > Gugu waddled down to Gugu's Den (Stamina -1). Safe in den (+3 stamina -> 21)!
+   Tip: You are home with winter supplies! Press F or click Deliver to stash them safely.
+   [HomeOS Replan] Plan Evolution: phase2_contain -> phase1_clean -> Computed new 7-step joint plan.
+   [Kumo-Cam] Hovered smoothly from tatami_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : Plan Evolution: phase2_contain -> phase1_clean
+ Action : fly_drone(kumo_cam,tatami_floor,living_floor)
+ Queue  : [fly_drone(kumo_cam,living_floor,kitchen_floor),move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- deliver.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .....]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi ..R..]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   G....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 10 | Homeowner in: 14 turns | Stamina: 21/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase1_clean
+
+ Location: Gugu's Den (gugu_den)
+ Cozy cedar hideout beneath the tatami. Deliver snacks or rest (+6 stamina).
+ Items here: none
+ Exits: [up-tatami_floor]
+
+ > Gugu safely delivered [potato_chips] into the Gugu's Den!
+   [Kumo-Cam] Hovered smoothly from living_floor to kitchen_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : fly_drone(kumo_cam,living_floor,kitchen_floor)
+ Queue  : [move_roomba_gated(maru_bot,tatami_floor,living_floor),open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- up.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng ..R..]==CLSD ==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi G....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 11 | Homeowner in: 13 turns | Stamina: 20/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase1_clean
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: none
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu waddled up to Tatami Floor (Stamina -1).
+   [Maru-Bot] Glided through the open smart gate from tatami_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : move_roomba_gated(maru_bot,tatami_floor,living_floor)
+ Queue  : [open_gate(kumo_cam,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- rest.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng ..R..]== OPEN==[Kitcn .D..$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi G....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 12 | Homeowner in: 12 turns | Stamina: 22/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase1_clean
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: none
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu paused quietly on the floor to catch its breath. Stamina +2 (now 22).
+   [Kumo-Cam] BEEP! Remotely OPENED the smart pet-gate (kitchen_floor <-> living_floor) for Maru-Bot!
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : open_gate(kumo_cam,kitchen_floor,living_floor)
+ Queue  : [move_roomba_gated(maru_bot,living_floor,kitchen_floor),scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- e.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .....]== OPEN==[Kitcn GDR.$]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 13 | Homeowner in: 11 turns | Stamina: 21/24 | Carry: 15/300g | Alert: 10%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase1_clean
+
+ Location: Kitchen Floor (kitchen_floor)
+ Cool tiles smelling of dried fish. West: Gate G2 · South: Metal Duct (<=150g).
+ Items here: [dried_fish]
+ Exits: [w-living_floor,s-tatami_floor,up-counter_top]
+
+ > Gugu waddled e to Kitchen Floor (Stamina -1).
+   [Maru-Bot] Glided through the open smart gate from living_floor to kitchen_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase1_clean (Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack))
+ Status : VALID (Executed cached plan)
+ Action : move_roomba_gated(maru_bot,living_floor,kitchen_floor)
+ Queue  : [scan_room(kumo_cam,kitchen_floor),vacuum_item(maru_bot,dried_fish,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- take(dried_fish).
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .....]== OPEN==[Kitcn GDR*.]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 14 | Homeowner in: 10 turns | Stamina: 20/24 | Carry: 195/300g | Alert: 50%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase2_contain
+
+ Location: Kitchen Floor (kitchen_floor)
+ Cool tiles smelling of dried fish. West: Gate G2 · South: Metal Duct (<=150g).
+ Items here: none
+ Exits: [w-living_floor,s-tatami_floor,up-counter_top]
+
+ > Gugu picked up Dried Fish Pack (180g). Total carry weight: 195/300g.
+   [HomeOS Replan] Plan Evolution: phase1_clean -> phase2_contain -> Computed new 4-step joint plan.
+   [Kumo-Cam] Swept a glowing cyan scan cone over kitchen_floor! Target coordinates locked for Maru-Bot.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment + Seal G1 Escape Route))
+ Status : Plan Evolution: phase1_clean -> phase2_contain
+ Action : scan_room(kumo_cam,kitchen_floor)
+ Queue  : [fly_drone(kumo_cam,kitchen_floor,living_floor),close_gate(kumo_cam,living_floor,tatami_floor),contain_gugu(maru_bot,kitchen_floor)]
+----------------------------------------------------------------
+true.
+
+?- w.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng GD...]== OPEN==[Kitcn ..R*.]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 15 | Homeowner in: 9 turns | Stamina: 18/24 | Carry: 195/300g | Alert: 65%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase2_contain
+
+ Location: Living Room (living_floor)
+ Central rug between Gate G1 (South) & Gate G2 (East). Up: Sofa Top.
+ Items here: none
+ Exits: [w-study_floor,s-tatami_floor,e-kitchen_floor,up-sofa_top]
+
+ > Gugu waddled w to Living Room (Stamina -2).
+   [HomeOS Replan] Obsolete Plan: Gugu moved to a new room -> Computed new 5-step joint plan.
+   [Kumo-Cam] Hovered smoothly from kitchen_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment + Seal G1 Escape Route))
+ Status : Obsolete Plan: Gugu moved to a new room
+ Action : fly_drone(kumo_cam,kitchen_floor,living_floor)
+ Queue  : [move_roomba_gated(maru_bot,kitchen_floor,living_floor),close_gate(kumo_cam,living_floor,tatami_floor),scan_room(kumo_cam,living_floor),contain_gugu(maru_bot,living_floor)]
+----------------------------------------------------------------
+true.
+
+?- s.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .....]== OPEN==[Kitcn ..R*.]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi GD...]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   .....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 16 | Homeowner in: 8 turns | Stamina: 16/24 | Carry: 195/300g | Alert: 80%
+ Delivered to Den: [potato_chips] | HomeOS Mode: phase2_contain
+
+ Location: Tatami Floor (tatami_floor)
+ Warm woven tatami. Down: Gugu's Den · North: Gate G1 · East: Metal Duct (<=150g).
+ Items here: none
+ Exits: [down-gugu_den,w-hallway,n-living_floor,e-kitchen_floor]
+
+ > Gugu waddled s to Tatami Floor (Stamina -2).
+   [HomeOS Replan] Obsolete Plan: Gugu moved to a new room -> Computed new 5-step joint plan.
+   [Kumo-Cam] Hovered smoothly from living_floor to tatami_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : phase2_contain (Phase 2 (Containment Mode: Scan & Scoop Gugu))
+ Status : Obsolete Plan: Gugu moved to a new room
+ Action : fly_drone(kumo_cam,living_floor,tatami_floor)
+ Queue  : [move_roomba_gated(maru_bot,kitchen_floor,living_floor),move_roomba_gated(maru_bot,living_floor,tatami_floor),scan_room(kumo_cam,tatami_floor),contain_gugu(maru_bot,tatami_floor)]
+----------------------------------------------------------------
+true.
+
+?- down.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .D...]== OPEN==[Kitcn ..R*.]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   G....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 17 | Homeowner in: 7 turns | Stamina: 17/24 | Carry: 195/300g | Alert: 80%
+ Delivered to Den: [potato_chips] | HomeOS Mode: backup_patrol
+
+ Location: Gugu's Den (gugu_den)
+ Cozy cedar hideout beneath the tatami. Deliver snacks or rest (+6 stamina).
+ Items here: none
+ Exits: [up-tatami_floor]
+
+ > Gugu waddled down to Gugu's Den (Stamina -2). Safe in den (+3 stamina -> 17)!
+   Tip: You are home with winter supplies! Press F or click Deliver to stash them safely.
+   [Backup Tier 2] Kumo-Cam autonomously patrolled from tatami_floor to living_floor.
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : backup_patrol (Patrol Mode (No reachable floor targets))
+ Status : Plan Evolution: phase2_contain -> backup_patrol
+ Action : patrol_drone(kumo_cam,tatami_floor,living_floor)
+ Queue  : []
+----------------------------------------------------------------
+true.
+
+?- deliver.
+
+================ SUNLIT TATAMI HOUSE (2.5D MAP) ================
+ [HIGH]  [Shelf .....]=====[Sofa  .....]=====[Countr.....]
+              |                 |                 |
+ [FLOOR] [Study .....]-----[Livng .D...]== OPEN==[Kitcn ..R*.]
+              |                 OPEN                 : (duct <=150g)
+         [Hallw .....]-----[Tatmi .....]................+
+          (HUB:ON )            |
+ [NEST]                    [Den   G....]  (Safe Home Base)
+ Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack
+================================================================
+ Turn: 18 | Homeowner in: 6 turns | Stamina: 17/24 | Carry: 15/300g | Alert: 80%
+ Delivered to Den: [dried_fish,potato_chips] | HomeOS Mode: backup_patrol
+
+ Location: Gugu's Den (gugu_den)
+ Cozy cedar hideout beneath the tatami. Deliver snacks or rest (+6 stamina).
+ Items here: none
+ Exits: [up-tatami_floor]
+
+ > Gugu safely delivered [dried_fish] into the Gugu's Den!
+
+--- [HomeOS PDDL Debug Trace] ----------------------------------
+ Phase  : backup_patrol (Patrol Mode (No reachable floor targets))
+ Status : Plan Evolution: phase2_contain -> backup_patrol
+ Action : patrol_drone(kumo_cam,tatami_floor,living_floor)
+ Queue  : []
+----------------------------------------------------------------
+
+****************************************************************
+  VICTORY (Full Winter Stash)! Gugu safely delivered BOTH the Dried Fish Pack and Crispy Potato Chips home!
+  Type start. to play again, or halt. to exit.
+****************************************************************
+true.
+
+?- halt.
