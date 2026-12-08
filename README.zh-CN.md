@@ -21,7 +21,7 @@
   - **主胜利（冬日囤粮）**：将厨房的 **小鱼干束（180g）** 与书房的 **酥脆薯片（80g）** 全部运回小窝。
   - **备选胜利（智取停机）**：合成 **断电拉钩（Switch Hook，15g）** 拉断 **玄关智能中枢电闸**，并把 **小鱼干束** 安全送回小窝（无需再去书房偷薯片）。
 - **现实克制负重与概率潜行**：最大负重 `300g`，攀爬高处家具与钻金属风管上限 `150g`。背上 `180g` 的小鱼干后无法爬高或走风管，必须走地面路线周旋，并配合青瓷茶杯躲藏（`Hide`）与合成小道具脱险。
-- **4 页图文实机引导 + 视频槽位**：首次进入自带可跳过的 4 页图文分镜指南（每项机制与每个按键均配实机 3D 截图），并预留 `/intro.mp4` 开场视频自动播放接口。
+- **王国保卫战风手绘漫画过场与卡通音效**：首次进入自动播放 2×2 逐格手绘开场漫画，配胜负结局插画卡与纯 Web Audio 卡通音效（支持一键静音）；4 页图文操作指南保留在 `?` 随时查看，并预留 `/intro.mp4` 开场视频槽位。
 
 ---
 
@@ -39,7 +39,7 @@ game/
 ├── FBXLoader.js             # Three.js FBX 模型加载器
 ├── GLTFLoader.js            # Three.js GLTF/GLB 可选加载器
 ├── fflate.min.js            # FBXLoader 所需的二进制解压依赖
-├── guide/                   # 4 页开场图文指南使用的 13 张 16:9 实机 3D 配图
+├── guide/                   # 4 页图文操作指南使用的 13 张 16:9 实机 3D 配图
 │   ├── snack_fish.jpg       # 第 1 页：小鱼干束（180g）
 │   ├── snack_chips.jpg      # 第 1 页：酥脆薯片（80g）
 │   ├── hub_step1_parts.jpg  # 第 2 页：收集回形针与橡皮筋
@@ -48,6 +48,10 @@ game/
 │   ├── bot_drone.jpg        # 第 3 页：Kumo-Cam 无人机
 │   ├── bot_roomba.jpg       # 第 3 页：Maru-Bot 扫地机器人
 │   └── ctrl_*.jpg           # 第 4 页：WASD、Q/E、F/Tab、B、H/R、V/? 六项按键独立配图
+├── story/                   # 6 张王国保卫战风手绘开场漫画与结局插画
+│   ├── intro_1.jpg..4.jpg   # 2×2 逐格展开开场剧情漫画
+│   ├── end_victory.jpg      # 胜利结局插画卡
+│   └── end_defeat.jpg       # 失败结局插画卡
 ├── transcript.txt           # 完整的 SWI-Prolog 终端通关运行记录
 ├── .gitignore               # 忽略运行时生成的 *.soln 与 *_live.pddl 临时规划文件
 ├── README.md                # 英文说明文档
@@ -177,4 +181,4 @@ HomeOS 的智能体决策基于纯 STRIPS 规划域 [adversary_domain.pddl](adve
 - **fflate（`fflate.min.js`）**：`FBXLoader` 所依赖的高性能 JavaScript 解压缩库（MIT 协议）— https://github.com/101arrowz/fflate。
 - **Pyperplan**：轻量级 Python STRIPS PDDL 规划求解器（GPL-3.0 协议）— Alkhazraji 等 (2020), *Pyperplan*, https://github.com/aibasel/pyperplan。
 - **SWI-Prolog**：逻辑编程运行时及内置 HTTP 服务库（BSD-2-Clause 协议）— https://www.swi-prolog.org/。
-- **开场指南配图（`guide/*.jpg`）**：全部截取自本项目实机 Three.js 3D 场景渲染画面。
+- **操作指南与漫画插画（`guide/*.jpg`、`story/*.jpg`）**：`guide/*.jpg` 截取自本项目实机 Three.js 3D 场景渲染画面；`story/*.jpg` 为参照咕咕角色设定专门创作的手绘绘本风格漫画与结局插画。

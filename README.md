@@ -21,7 +21,7 @@ The homeowner has just stepped out for **24 turns**. You play as **Gugu**, a tin
   - **Main Goal (Winter Stash)**: Deliver both the **Dried Fish Pack (`180g`, Kitchen)** and **Crispy Potato Chips (`80g`, Study)** back to Gugu's Den.
   - **Alt Goal (Smart Shutdown)**: Craft a **Switch Hook (`15g`)** to trip the **Hallway Smart Hub** offline and secure the **Dried Fish Pack** in Gugu's Den (skipping the Chips!).
 - **Realistic Gram Weight & Tactical Stealth**: Carrying over `150g` (such as the `180g` Dried Fish Pack) blocks climbing high shelves and squeezing through the metal HVAC duct, forcing a tense ground-floor escape using gadgets and probabilistic celadon-teacup stealth (`Hide`).
-- **4-Slide Visual Tutorial + Optional Intro Video**: Built-in skippable visual storyboard briefing with real-engine screenshots for every mechanic and control, plus an automatic `/intro.mp4` video slot.
+- **Kingdom Rush–Style Comic Cutscenes & Cartoon SFX**: Auto-playing 2×2 hand-drawn opening comic strip, illustrated Victory/Defeat ending cards, procedural Web Audio cartoon SFX (with mute toggle), plus a 4-slide visual controls guide (`?`) and an automatic `/intro.mp4` video slot.
 
 ---
 
@@ -39,7 +39,7 @@ game/
 ├── FBXLoader.js             # Three.js FBX model loader
 ├── GLTFLoader.js            # Three.js GLTF/GLB optional loader
 ├── fflate.min.js            # Binary decompression dependency for FBXLoader
-├── guide/                   # 13 real-engine 16:9 visual screenshots for the 4-slide opening guide
+├── guide/                   # 13 real-engine 16:9 visual screenshots for the 4-slide controls guide
 │   ├── snack_fish.jpg       # Slide 01: Dried Fish Pack (180g)
 │   ├── snack_chips.jpg      # Slide 01: Crispy Potato Chips (80g)
 │   ├── hub_step1_parts.jpg  # Slide 02: Collect Paperclip & Rubber Band
@@ -48,6 +48,10 @@ game/
 │   ├── bot_drone.jpg        # Slide 03: Kumo-Cam Drone
 │   ├── bot_roomba.jpg       # Slide 03: Maru-Bot Roomba
 │   └── ctrl_*.jpg           # Slide 04: Dedicated visual cards for WASD, Q/E, F/Tab, B, H/R, V/?
+├── story/                   # 6 hand-drawn Kingdom Rush–style comic & ending illustrations
+│   ├── intro_1.jpg..4.jpg   # Opening 2x2 progressive storybook comic panels
+│   ├── end_victory.jpg      # Victory ending comic card
+│   └── end_defeat.jpg       # Defeat ending comic card
 ├── transcript.txt           # Recorded SWI-Prolog CLI winning playthrough transcript
 ├── .gitignore               # Ignores runtime-generated *.soln and *_live.pddl artifacts
 ├── README.md                # Project documentation (English)
@@ -178,4 +182,4 @@ Click **HomeOS PDDL Planner Live Inspector** at the bottom of the Web UI (collap
 - **fflate (`fflate.min.js`)**: Fast JavaScript compression/decompression library used by `FBXLoader` (MIT License) — https://github.com/101arrowz/fflate.
 - **Pyperplan**: Lightweight STRIPS PDDL planner (GPL-3.0 License) — Alkhazraji et al. (2020), *Pyperplan*, https://github.com/aibasel/pyperplan.
 - **SWI-Prolog**: Logic programming runtime & built-in HTTP server libraries (BSD-2-Clause License) — https://www.swi-prolog.org/.
-- **Visual Guide Thumbnails (`guide/*.jpg`)**: Captured directly from the live Three.js diorama scene in this project.
+- **Visual Guide & Story Illustrations (`guide/*.jpg`, `story/*.jpg`)**: `guide/*.jpg` thumbnails were captured directly from the live Three.js diorama; `story/*.jpg` comic cutscenes and ending illustrations were custom-created for this project in a hand-inked storybook style referencing the Gugu character sheet.
