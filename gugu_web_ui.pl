@@ -213,8 +213,9 @@ build_state_json(_{
     term_to_atom(LastAct, LastActStr),
     maplist(term_to_atom, RemPlan, QueueStrs).
 
-gate_status_atom(A, B, jammed) :- user:is_gate_jammed(A, B), !.
-gate_status_atom(A, B, open)   :- user:is_gate_open(A, B), !.
+gate_status_atom(A, B, jammed_open)   :- user:is_gate_jammed(A, B), user:is_gate_open(A, B), !.
+gate_status_atom(A, B, jammed_closed) :- user:is_gate_jammed(A, B), !.
+gate_status_atom(A, B, open)          :- user:is_gate_open(A, B), !.
 gate_status_atom(_, _, closed).
 
 status_to_pair(playing, playing, '') :- !.
@@ -632,7 +633,7 @@ web_page_html(Html) :-
 '<script src="/fflate.min.js"></script>',
 '<script src="/FBXLoader.js"></script>',
 '<script src="/GLTFLoader.js"></script>',
-'<script src="/diorama_3d.js?v=perf3"></script>',
+'<script src="/diorama_3d.js?v=perf4"></script>',
 '<script>',
 'const ROOM_LABELS = {study_shelf:"Study Shelf",sofa_top:"Sofa Top",counter_top:"Kitchen Counter",study_floor:"Study Floor",living_floor:"Living Room",kitchen_floor:"Kitchen Floor",hallway:"Hallway",tatami_floor:"Tatami Floor",gugu_den:"Gugu''s Den"};',
 'const RECIPES = {flash_decoy:["foil_scrap","rubber_band"],wheel_jammer:["cotton_tuft","paperclip"],switch_hook:["paperclip","rubber_band"]};',

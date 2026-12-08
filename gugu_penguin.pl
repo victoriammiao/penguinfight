@@ -253,6 +253,9 @@ generate_default_plan_on_start :-
        log_event('HomeOS started in local fallback patrol mode (Pyperplan unavailable).')
     ).
 
+canonical_gate_pair(living_floor, tatami_floor).
+canonical_gate_pair(living_floor, kitchen_floor).
+
 /* Gate state symmetric helpers */
 canonical_gate(A, B, living_floor, tatami_floor) :-
     ( (A == living_floor, B == tatami_floor) ; (A == tatami_floor, B == living_floor) ), !.
@@ -601,8 +604,10 @@ perform_player_action(use(switch_hook), ConsumesTurn, Msg) :- !,
           retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
           retractall(hub_status(_)), assertz(hub_status(offline)),
           retractall(room_scanned(_)),
+          forall((canonical_gate_pair(GA, GB), \+ is_gate_jammed(GA, GB)),
+                 set_gate_state(GA, GB, open)),
           adjust_alert(-15),
-          Msg = 'CLICK! Gugu tripped the Hallway Smart Hub OFFLINE! Maru-Bot halted, scan locks cleared & gates disabled until Kumo-Cam reboots it!',
+          Msg = 'CLICK! Hallway Smart Hub is OFFLINE! Fail-safe unlocked all unjammed gates OPEN, Maru-Bot halted & scan locks cleared until Kumo-Cam reboots!',
           ConsumesTurn = true
        ;  ( gate_link(Here, Other), is_gate_closed(Here, Other), \+ is_gate_jammed(Here, Other) )
        -> retractall(inventory(_)), assertz(inventory(RestInv)),

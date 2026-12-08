@@ -672,13 +672,22 @@ window.MochiDiorama3D = (function () {
         const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.16, 0.28), trimMat);
         topBar.position.set(0, 1.36, 0); g.add(topBar);
 
-        const panelMat = new THREE.MeshStandardMaterial({ color: 0xc94f40, transparent: true, opacity: 0.64, roughness: 0.45 });
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.15, 0.09), panelMat);
-        panel.position.set(0, 0.60, 0); g.add(panel);
+        const panelMat = new THREE.MeshStandardMaterial({ color: 0xc94f40, transparent: true, opacity: 0.80, roughness: 0.42 });
+        const panel = new THREE.Group();
+        panel.position.set(0, 0.60, 0);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.12, 0.08), panelMat);
+        panel.add(glass);
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.65 });
+        [-0.32, 0.0, 0.32].forEach(ry => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.055, 0.11), railMat);
+            rail.position.y = ry;
+            panel.add(rail);
+        });
+        g.add(panel);
 
         const ledMat = new THREE.MeshBasicMaterial({ color: 0xd9534f });
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.09, 0.30), ledMat);
-        led.position.set(0, 1.38, 0); g.add(led);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.11, 0.32), ledMat);
+        led.position.set(0, 1.40, 0); g.add(led);
 
         scene.add(g);
         return { group: g, panel, panelMat, ledMat, targetY: 0.60 };
@@ -1529,11 +1538,19 @@ window.MochiDiorama3D = (function () {
 
     function updateGateVisual(gateObj, status) {
         if (status === 'open') {
-            gateObj.targetY = 1.62; gateObj.panelMat.color.setHex(0x2ba366); gateObj.panelMat.opacity = 0.22; gateObj.ledMat.color.setHex(0x2ecc71);
-        } else if (status === 'jammed') {
-            gateObj.targetY = 0.60; gateObj.panelMat.color.setHex(0xd9761c); gateObj.panelMat.opacity = 0.80; gateObj.ledMat.color.setHex(0xf39c12);
+            gateObj.targetY = 1.68; gateObj.panel.visible = false;
+            gateObj.ledMat.color.setHex(0x2ecc71);
+        } else if (status === 'jammed_open') {
+            gateObj.targetY = 1.68; gateObj.panel.visible = false;
+            gateObj.ledMat.color.setHex(0xf39c12);
+        } else if (status === 'jammed_closed' || status === 'jammed') {
+            gateObj.targetY = 0.60; gateObj.panel.visible = true;
+            gateObj.panelMat.color.setHex(0xd9761c); gateObj.panelMat.opacity = 0.88;
+            gateObj.ledMat.color.setHex(0xf39c12);
         } else {
-            gateObj.targetY = 0.60; gateObj.panelMat.color.setHex(0xc94f40); gateObj.panelMat.opacity = 0.68; gateObj.ledMat.color.setHex(0xe74c3c);
+            gateObj.targetY = 0.60; gateObj.panel.visible = true;
+            gateObj.panelMat.color.setHex(0xc94f40); gateObj.panelMat.opacity = 0.80;
+            gateObj.ledMat.color.setHex(0xe74c3c);
         }
     }
 
