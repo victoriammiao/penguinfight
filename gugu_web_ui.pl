@@ -34,8 +34,8 @@
 :- http_handler(root('gugu.fbx'),      handle_gugu_fbx,   []).
 :- http_handler(root('gugu.glb'),      handle_gugu_glb,   []).
 :- http_handler(root('intro.mp4'),     handle_intro_mp4,  []).
-:- http_handler(root(guide),           handle_guide_file, [prefix]).
-:- http_handler(root(story),           handle_story_file, [prefix]).
+:- http_handler(root('guide/'),        handle_guide_file, [prefix]).
+:- http_handler(root('story/'),        handle_story_file, [prefix]).
 :- http_handler(root('api/state'),     handle_state,      []).
 :- http_handler(root('api/action'),    handle_action,     []).
 :- http_handler(root('api/reset'),     handle_reset,      []).
@@ -96,11 +96,11 @@ handle_intro_mp4(Request) :-
 
 handle_guide_file(Request) :-
     user:pddl_path('guide', GuideDir),
-    http_reply_from_files(GuideDir, [unsafe(true)], Request).
+    http_reply_from_files(GuideDir, [not_found(404)], Request).
 
 handle_story_file(Request) :-
     user:pddl_path('story', StoryDir),
-    http_reply_from_files(StoryDir, [unsafe(true)], Request).
+    http_reply_from_files(StoryDir, [not_found(404)], Request).
 
 handle_state(_Request) :-
     with_mutex(gugu_game, (
@@ -246,6 +246,7 @@ web_page_html(Html) :-
 '<meta charset="UTF-8">',
 '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
 '<title>Gugu Penguin: HomeOS Heist</title>',
+'<link rel="preload" href="/gugu.fbx" as="fetch" crossorigin>',
 '<style>',
 ':root{--glass:rgba(26,20,15,0.86);--border:rgba(255,236,205,0.24);--gold:#f3b54a;--accent:#e88c38;--teal:#38b59f;--coral:#e06354;--ink:#3b2e23;}',
 '*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Hiragino Sans","Microsoft YaHei",sans-serif;}',
@@ -255,6 +256,7 @@ web_page_html(Html) :-
 '.game-stage{position:relative;width:100%;height:calc(100vh - 46px);min-height:600px;background:#e6d9c1;overflow:hidden;user-select:none;}',
 '#diorama3dWrap{width:100%;height:100%;cursor:grab;}',
 '#diorama3dWrap:active{cursor:grabbing;}',
+'#guguModelLoading{position:absolute;top:42%;left:50%;transform:translateX(-50%);z-index:20;padding:8px 12px;border-radius:8px;background:var(--glass);color:#fff7e8;font-size:13px;pointer-events:none;}',
 '',
 '/* Floating World-Space Item Pickup Overlay */',
 '#worldPromptsLayer{position:absolute;inset:0;pointer-events:none;z-index:19;overflow:hidden;}',
@@ -467,6 +469,7 @@ web_page_html(Html) :-
 '',
 '<div class="game-stage">',
 '  <div id="diorama3dWrap"></div>',
+'  <div id="guguModelLoading" role="status" hidden>Loading Gugu&hellip;</div>',
 '  <div id="worldPromptsLayer"></div>',
 '',
 '  <!-- Top-Left: Authoritative AAA Quest Tracker -->',
@@ -658,7 +661,7 @@ web_page_html(Html) :-
 '<script src="/fflate.min.js"></script>',
 '<script src="/FBXLoader.js"></script>',
 '<script src="/GLTFLoader.js"></script>',
-'<script src="/diorama_3d.js?v=perf4"></script>',
+'<script src="/diorama_3d.js?v=assets1"></script>',
 '<script>',
 'const ROOM_LABELS = {study_shelf:"Study Shelf",sofa_top:"Sofa Top",counter_top:"Kitchen Counter",study_floor:"Study Floor",living_floor:"Living Room",kitchen_floor:"Kitchen Floor",hallway:"Hallway",tatami_floor:"Tatami Floor",gugu_den:"Gugu''s Den"};',
 'const RECIPES = {flash_decoy:["foil_scrap","rubber_band"],wheel_jammer:["cotton_tuft","paperclip"],switch_hook:["paperclip","rubber_band"]};',
