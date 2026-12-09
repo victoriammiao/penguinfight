@@ -44,7 +44,6 @@ window.MochiDiorama3D = (function () {
     // Scene references
     const roomFloorMeshes = {};
     const roomHighlightRings = {};
-    const roomScanOverlays = {};
     const worldItemMeshes = {};
     let mMouse, mMouseBody, mMouseHead, mFlippers = [], mMouseCheese, mMouseMarker, mHideCup;
     let mDrone, mDroneBody, mDroneCone, mDroneRotors = [], mDroneLens, mDroneStunRing, mDroneMarker;
@@ -478,15 +477,6 @@ window.MochiDiorama3D = (function () {
         scene.add(ring);
         roomHighlightRings[id] = ring;
 
-        const scanMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(w - 0.14, d - 0.14),
-            new THREE.MeshBasicMaterial({ color: 0x22bfa6, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-        );
-        scanMesh.rotation.x = -Math.PI / 2;
-        scanMesh.position.set(x, y + 0.03, z);
-        scanMesh.visible = false;
-        scene.add(scanMesh);
-        roomScanOverlays[id] = scanMesh;
     }
 
     function buildBookshelf(p, woodTex) {
@@ -1770,7 +1760,6 @@ window.MochiDiorama3D = (function () {
                     ring.material.opacity = 0.0;
                 }
             }
-            if (roomScanOverlays[id]) roomScanOverlays[id].visible = currentState.scanned_rooms.includes(id);
         }
     }
 

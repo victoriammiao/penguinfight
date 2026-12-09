@@ -27,7 +27,16 @@
     roomba_stun/1,
     gate_state/3,
     gate_jammed/2,
-    room_scanned/1,
+    last_survey/2,
+    reported_gugu/1,
+    drone_has_spotted_gugu/0,
+    reported_food/2,
+    next_enemy/1,
+    pursuit_plan/2,
+    roomba_cargo/1,
+    food_safe_through/2,
+    stamina_safe_through/1,
+    roomba_contact/0,
     hub_status/1,
     item_at/2,
     inventory/1,
@@ -164,16 +173,21 @@ item_spec(paperclip,       'Bent Paperclip',      10, material,
 item_spec(rubber_band,     'Elastic Rubber Band',  5, material,
     'Stretchy 5g band. Craft with foil_scrap -> flash_decoy, or paperclip -> switch_hook.').
 item_spec(flash_decoy,     'Flash Decoy Marble',  10, gadget,
-    'Blinds Kumo-Cam Drone for 2 turns & clears room scan lock! (10g)').
+    'Stops Kumo-Cam for 2 turns, resets Alert to 0, and releases Maru-Bot''s stored snacks. (10g)').
 item_spec(wheel_jammer,    'Wheel & Gate Jammer', 20, gadget,
-    'Jams Maru-Bot for 2 full turns (if nearby), OR permanently wedges an adjacent smart gate in place! (20g)').
+    'Jams Maru-Bot for 2 full turns (if nearby), or wedges an adjacent smart gate. On use, releases stored snacks. (20g)').
 item_spec(switch_hook,     'Breaker Switch Hook', 15, gadget,
-    'Trips the Smart Hub breaker at Hallway, OR toggles an adjacent unjammed smart gate! (15g)').
+    'Permanently shuts down both robots at the hallway breaker, or toggles an adjacent gate. On use, releases stored snacks. (15g)').
 
 /* Crafting recipes: recipe(ResultGadget, IngredientList) */
 recipe(flash_decoy,  [foil_scrap, rubber_band]).
 recipe(wheel_jammer, [cotton_tuft, paperclip]).
 recipe(switch_hook,  [paperclip, rubber_band]).
+
+material_spawn(paperclip, tatami_floor).
+material_spawn(rubber_band, hallway).
+material_spawn(cotton_tuft, sofa_top).
+material_spawn(foil_scrap, counter_top).
 
 /* ============================================================================
  * 2. INITIALIZATION & DYNAMIC FACT MANAGEMENT
@@ -187,7 +201,16 @@ init_world :-
     retractall(roomba_stun(_)),
     retractall(gate_state(_, _, _)),
     retractall(gate_jammed(_, _)),
-    retractall(room_scanned(_)),
+    retractall(last_survey(_, _)),
+    retractall(reported_gugu(_)),
+    retractall(drone_has_spotted_gugu),
+    retractall(reported_food(_, _)),
+    retractall(next_enemy(_)), assertz(next_enemy(drone)),
+    retractall(pursuit_plan(_, _)),
+    retractall(roomba_cargo(_)),
+    retractall(food_safe_through(_, _)),
+    retractall(stamina_safe_through(_)),
+    retractall(roomba_contact),
     retractall(hub_status(_)),
     retractall(item_at(_, _)),
     retractall(inventory(_)),
@@ -219,20 +242,17 @@ init_world :-
     /* Place supplies & crafting materials (balanced for brisk tactical play) */
     assertz(item_at(dried_fish, kitchen_floor)),
     assertz(item_at(potato_chips, study_floor)),
-    assertz(item_at(paperclip, tatami_floor)),
-    assertz(item_at(rubber_band, hallway)),
-    assertz(item_at(cotton_tuft, sofa_top)),
-    assertz(item_at(foil_scrap, counter_top)),
+    forall(material_spawn(Material, Room), assertz(item_at(Material, Room))),
 
     assertz(inventory([])),
     assertz(delivered_items([])),
     max_stamina(MaxS), assertz(stamina(MaxS)),
     initial_turns(T0), assertz(turns_left(T0)),
     assertz(turn_number(0)),
-    assertz(alert_level(10)),
+    assertz(alert_level(0)),
     assertz(gugu_hidden(false)),
     assertz(game_status(playing)),
-    assertz(ai_phase(phase1_clean)),
+    assertz(ai_phase(search)),
     assertz(current_plan([])),
     assertz(event_log([])),
     assertz(last_player_msg('Gugu peeks out of her cozy hideout. Time to gather dried fish & chips!')),
@@ -241,16 +261,13 @@ init_world :-
     generate_default_plan_on_start.
 
 generate_default_plan_on_start :-
+    survey_goal(Room),
     pddl_path('adversary_problem.pddl', DefaultProb),
-    write_problem_pddl(DefaultProb, [item_swept(dried_fish)]),
-    run_planner_safe(DefaultProb, Result),
-    ( Result = plan(Actions)
+    write_problem_pddl(DefaultProb, [surveyed(Room)]),
+    ( run_planner_safe(DefaultProb, plan(Actions))
     -> set_plan(Actions),
-       set_ai_trace(phase1_clean, 'Initial Default Plan', 'Ready', 'None', Actions),
-       log_event('HomeOS awakened in Cleaning Mode! Default joint plan computed.')
-    ;  set_plan([]),
-       set_ai_trace(backup_patrol, 'Planner unavailable / No solution', 'Fallback', 'None', []),
-       log_event('HomeOS started in local fallback patrol mode (Pyperplan unavailable).')
+       set_ai_trace(search, 'Initial Drone survey', 'Ready', none, Actions)
+    ;  set_ai_trace(search, 'Initial Drone survey', 'Local survey fallback', none, [])
     ).
 
 canonical_gate_pair(living_floor, tatami_floor).
@@ -303,7 +320,7 @@ instructions :-
     write('You are Gugu, a tiny clever penguin girl in a penguin hoodie in a sunlit Japanese house!'), nl,
     write('Goal (Win 1): Deliver BOTH dried_fish & potato_chips to den.'), nl,
     write('Goal (Win 2): Deliver dried_fish AND trip the Hallway Smart Hub!'), nl,
-    write('Avoid: Maru-Bot vacuuming your snacks or scooping you into Catch-Box!'), nl,
+    write('Avoid losing all your stamina or running out of turns. Any used gadget releases Maru-Bot cargo.'), nl,
     nl,
     write('Available Prolog commands:'), nl,
     write('  start.               -- Start or restart the game.'), nl,
@@ -317,7 +334,7 @@ instructions :-
     write('  craft(Gadget).       -- Craft flash_decoy / wheel_jammer / switch_hook.'), nl,
     write('  use(Gadget).         -- Use a crafted gadget against HomeOS.'), nl,
     write('  hide.                -- Try hiding in a celadon teacup cover (random roll).'), nl,
-    write('  rest.                -- Wait 1 turn (restores +5 stamina in den).'), nl,
+    write('  rest.                -- Wait 1 turn (restores +6 stamina in den).'), nl,
     write('  look.  map.          -- Inspect current room and 2.5D house map.'), nl,
     write('  debug_on. debug_off. -- Toggle live HomeOS PDDL planner trace.'), nl,
     write('  instructions.        -- Show this command list again.'), nl,
@@ -376,18 +393,25 @@ execute_turn(_, game_over) :-
 execute_turn(Action, Outcome) :-
     retractall(event_log(_)), assertz(event_log([])),
     ( perform_player_action(Action, ConsumesTurn, Msg)
-    -> set_player_msg(Msg),
+    -> ( Action = use(Gadget), ConsumesTurn == true
+       -> restore_gadget_materials(Gadget),
+          release_roomba_cargo
+       ;  true
+       ),
+       refresh_contact,
+       set_player_msg(Msg),
        ( ConsumesTurn == true
        -> advance_turn_counters,
           check_win_conditions,
+          check_exhaustion_or_stranded_food,
           ( game_status(playing)
-          -> environmental_random_event,
-             ai_turn,
+          -> ai_turn,
              check_post_ai_conditions
           ;  true
           ),
           Outcome = ok
-       ;  Outcome = no_turn
+       ;  check_exhaustion_or_stranded_food,
+          Outcome = no_turn
        )
     ;  set_player_msg('Action could not be performed.'),
        Outcome = invalid
@@ -550,16 +574,21 @@ remove_ingredients([Id | Rest], Inv, OutInv) :-
     select(item(Id, _, _), Inv, MidInv),
     remove_ingredients(Rest, MidInv, OutInv).
 
+/* A spent gadget returns its materials to their original pickup spots. */
+restore_gadget_materials(Gadget) :-
+    recipe(Gadget, Ingredients),
+    forall((member(Material, Ingredients), material_spawn(Material, Room)),
+           assertz(item_at(Material, Room))).
+
 /* --- Tactical Gadgets (Direct Counterplay Against PDDL Plan!) --- */
 perform_player_action(use(flash_decoy), ConsumesTurn, Msg) :- !,
     inventory(Inv),
     ( select(item(flash_decoy, _, _), Inv, RestInv)
     -> retractall(inventory(_)), assertz(inventory(RestInv)),
        retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
-       retractall(room_scanned(_)),
        retractall(drone_stun(_)), assertz(drone_stun(2)),
-       adjust_alert(-10),
-       Msg = 'FLASH! Gugu tossed the Flash Decoy! Kumo-Cam is blinded for 2 full turns and all scan locks were cleared!',
+       retractall(alert_level(_)), assertz(alert_level(0)),
+       Msg = 'FLASH! Alert reset to 0. Kumo-Cam is blinded for 2 turns!',
        ConsumesTurn = true
     ;  Msg = 'Gugu does not have a flash_decoy (craft from foil_scrap + rubber_band).',
        ConsumesTurn = false
@@ -603,11 +632,10 @@ perform_player_action(use(switch_hook), ConsumesTurn, Msg) :- !,
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
           retractall(gugu_hidden(_)), assertz(gugu_hidden(false)),
           retractall(hub_status(_)), assertz(hub_status(offline)),
-          retractall(room_scanned(_)),
           forall((canonical_gate_pair(GA, GB), \+ is_gate_jammed(GA, GB)),
                  set_gate_state(GA, GB, open)),
           adjust_alert(-15),
-          Msg = 'CLICK! Hallway Smart Hub is OFFLINE! Fail-safe unlocked all unjammed gates OPEN, Maru-Bot halted & scan locks cleared until Kumo-Cam reboots!',
+          Msg = 'CLICK! Hallway Smart Hub is OFFLINE! Both robots are permanently stopped. Unjammed gates opened!',
           ConsumesTurn = true
        ;  ( gate_link(Here, Other), is_gate_closed(Here, Other), \+ is_gate_jammed(Here, Other) )
        -> retractall(inventory(_)), assertz(inventory(RestInv)),
@@ -702,245 +730,321 @@ advance_turn_counters :-
     turns_left(T0), T1 is T0 - 1,
     retractall(turns_left(_)), assertz(turns_left(T1)).
 
-/* --- Environmental Uncertainty (Random Sunbeam Glare) --- */
-environmental_random_event :-
-    maybe(0.15),
-    findall(R, room_scanned(R), Scanned),
-    Scanned \= [], !,
-    random_member(TargetR, Scanned),
-    retractall(room_scanned(TargetR)),
-    format(atom(Msg), '[Environment] Afternoon sunbeam glare off the window cleared Kumo-Cam''s scan lock in ~w!', [TargetR]),
-    log_event(Msg).
-environmental_random_event.
-
-/* ============================================================================
- * 5. WIN & LOSE CONDITIONS (NON-CONTRADICTORY PRIORITY)
- * ============================================================================ */
-
+/* --- Win, exhaustion, and snack recovery --- */
 check_win_conditions :-
     game_status(playing),
     delivered_items(Del),
-    ( (member(dried_fish, Del), member(potato_chips, Del))
-    -> retractall(game_status(_)),
-       assertz(game_status(won('VICTORY (Full Winter Stash)! Gugu safely delivered BOTH the Dried Fish Pack and Crispy Potato Chips home!')))
-    ;  (member(dried_fish, Del), hub_status(offline))
-    -> retractall(game_status(_)),
-       assertz(game_status(won('VICTORY (Smart Shutdown)! Gugu secured the Dried Fish Pack and put HomeOS to sleep!')))
-    ;  true
-    ), !.
+    memberchk(dried_fish, Del),
+    memberchk(potato_chips, Del), !,
+    retractall(game_status(_)),
+    assertz(game_status(won('VICTORY! Gugu delivered both snacks to the Den!'))).
 check_win_conditions.
 
-check_post_ai_conditions :-
+check_exhaustion_or_stranded_food :-
     game_status(playing), !,
-    turns_left(TL),
-    stamina(St),
-    ( TL =< 0
-    -> retractall(game_status(_)),
-       assertz(game_status(lost('DEFEAT (Time Up)! The homeowner returned home and Gugu had to retreat empty-pawed.')))
-    ;  St =< 0
-    -> retractall(game_status(_)),
-       assertz(game_status(lost('DEFEAT (Exhausted)! Gugu ran out of stamina on the expedition.')))
+    ( stamina(0)
+    -> lose_game('DEFEAT (Exhausted)! Gugu ran out of stamina.')
+    ;  roomba_cargo(_), \+ snack_rescue_possible
+    -> lose_game('DEFEAT (Snacks Trapped)! No usable gadget can be obtained to recover the snacks.')
     ;  true
     ).
-check_post_ai_conditions.
+check_exhaustion_or_stranded_food.
 
-/* ============================================================================
- * 6. PDDL-DRIVEN ADVERSARY ENGINE (PLAN EXECUTION, VALIDATION, DYNAMICS, BACKUP)
- * ============================================================================ */
+check_post_ai_conditions :-
+    check_exhaustion_or_stranded_food,
+    ( game_status(playing), turns_left(TL), TL =< 0
+    -> lose_game('DEFEAT (Time Up)! The homeowner returned before both snacks were delivered.')
+    ;  true
+    ).
 
-ai_turn :-
-    determine_desired_goal(DesiredPhase, DesiredGoals, GoalDesc),
-    ai_phase(OldPhase),
-    current_plan(CachedPlan),
-    check_plan_replan_needed(OldPhase, DesiredPhase, CachedPlan, ReplanReason),
-    ( ReplanReason \= none
-    -> retractall(ai_phase(_)), assertz(ai_phase(DesiredPhase)),
-       replan_with_backup(DesiredPhase, DesiredGoals, GoalDesc, ReplanReason)
-    ;  execute_next_validated_action(DesiredPhase, DesiredGoals, GoalDesc)
+lose_game(Msg) :-
+    retractall(game_status(_)),
+    assertz(game_status(lost(Msg))).
+
+/* Use an optimistic map: Gugu can drop weight and an unjammed gate may
+   open. Declare defeat only if even this map offers no rescue. */
+snack_rescue_possible :-
+    gugu_at(Here),
+    reachable_rooms(rescue_link, [Here], [], Reachable),
+    ( carrying_item(Gadget), item_spec(Gadget, _, _, gadget, _)
+    ; item_spec(Gadget, _, _, gadget, _), item_at(Gadget, R), memberchk(R, Reachable)
+    ; recipe(Gadget, Ingredients), maplist(rescue_material_available(Reachable), Ingredients)
     ),
-    tick_stun_timers.
+    rescue_gadget_usable(Gadget, Reachable), !.
+
+rescue_material_available(Rooms, Item) :-
+    ( carrying_item(Item)
+    ; item_at(Item, Room), memberchk(Room, Rooms)
+    ).
+
+rescue_gadget_usable(flash_decoy, _).
+rescue_gadget_usable(switch_hook, Rooms) :-
+    ( hub_status(online), memberchk(hallway, Rooms)
+    ; member(Room, Rooms), gate_link(Room, Other), \+ is_gate_jammed(Room, Other)
+    ).
+rescue_gadget_usable(wheel_jammer, Rooms) :-
+    ( member(Room, Rooms), roomba_near(Room)
+    ; member(Room, Rooms), gate_link(Room, Other), \+ is_gate_jammed(Room, Other)
+    ; hub_status(online), roomba_at(From),
+      reachable_rooms(roomba_route_link, [From], [], BotRooms),
+      member(BotRoom, BotRooms), member(Room, Rooms), roomba_near_position(Room, BotRoom)
+    ).
+
+rescue_link(From, To) :-
+    player_edge(From, _, To, Kind),
+    ( Kind \== gate ; is_gate_open(From, To) ; \+ is_gate_jammed(From, To) ).
+
+reachable_rooms(_, [], Seen, Seen).
+reachable_rooms(Link, [Room|Queue], Seen, Rooms) :-
+    ( memberchk(Room, Seen)
+    -> reachable_rooms(Link, Queue, Seen, Rooms)
+    ;  findall(Next, call(Link, Room, Next), Neighbors),
+       append(Queue, Neighbors, Pending),
+       reachable_rooms(Link, Pending, [Room|Seen], Rooms)
+    ).
+
+release_roomba_cargo :-
+    findall(Item, retract(roomba_cargo(Item)), Items),
+    ( Items == []
+    -> true
+    ;  roomba_at(Room),
+       turn_number(BeforeUse),
+       SafeThrough is BeforeUse + 6,
+       forall(member(Item, Items), (
+           assertz(item_at(Item, Room)),
+           retractall(reported_food(Item, _)),
+           retractall(food_safe_through(Item, _)),
+           assertz(food_safe_through(Item, SafeThrough))
+       )),
+       format(atom(Msg), '[Maru-Bot] Dropped ~w in ~w. Safe from vacuuming for the next 5 turns.', [Items, Room]),
+       log_event(Msg)
+    ).
+
+food_protected(Item) :-
+    food_safe_through(Item, Until),
+    turn_number(Turn),
+    Turn =< Until.
+
+apply_collision_damage(Msg) :-
+    turn_number(Turn),
+    ( stamina_safe_through(Until), Turn =< Until
+    -> Msg = 'Protected from collisions.'
+    ;  take_enemy_damage,
+       Msg = '-4 stamina. Protected from collisions for the next 2 turns.'
+    ).
+
+take_enemy_damage :-
+    adjust_stamina(-4),
+    turn_number(Turn),
+    SafeThrough is Turn + 2,
+    retractall(stamina_safe_through(_)),
+    assertz(stamina_safe_through(SafeThrough)).
+
+drone_sighting_alert(15) :-
+    drone_has_spotted_gugu, !.
+drone_sighting_alert(10) :-
+    assertz(drone_has_spotted_gugu).
+
+refresh_contact :-
+    ( roomba_at(Room), gugu_at(Room)
+    -> true
+    ;  retractall(roomba_contact)
+    ).
+
+/* --- HomeOS uses observed targets only. Each player turn grants one
+       enemy action. A Drone flight includes the scan on arrival. --- */
+ai_turn :-
+    ( hub_status(offline)
+    -> retractall(pursuit_plan(_, _)),
+       set_plan([]),
+       record_ai(offline, 'Smart Hub shut down', 'Both robots stopped', idle, [])
+    ;  ( reported_target(Target), next_enemy(vacuum)
+       -> set_next_enemy(drone),
+          vacuum_turn(Target)
+       ;  drone_turn,
+          ( reported_target(_) -> set_next_enemy(vacuum) ; set_next_enemy(drone) )
+       ),
+       tick_stun_timers
+    ).
+
+set_next_enemy(Actor) :-
+    retractall(next_enemy(_)),
+    assertz(next_enemy(Actor)).
 
 tick_stun_timers :-
     drone_stun(DS),
-    ( DS > 0
-    -> DS1 is DS - 1, retractall(drone_stun(_)), assertz(drone_stun(DS1)),
-       ( DS1 == 0
-       -> log_event('[HomeOS] Kumo-Cam Drone''s optical lens cleared and is back online!')
-       ;  format(atom(M1), '[HomeOS] Kumo-Cam Drone is still blinded (~w turn left).', [DS1]), log_event(M1)
-       )
-    ;  true
-    ),
+    ( DS > 0 -> D1 is DS - 1, retractall(drone_stun(_)), assertz(drone_stun(D1)) ; true ),
     roomba_stun(RS),
-    ( RS > 0
-    -> RS1 is RS - 1, retractall(roomba_stun(_)), assertz(roomba_stun(RS1)),
-       ( RS1 == 0
-       -> log_event('[HomeOS] Maru-Bot shook off the wheel jammer and resumed operation!')
-       ;  format(atom(M2), '[HomeOS] Maru-Bot''s wheels are still jammed (~w turn left).', [RS1]), log_event(M2)
-       )
-    ;  true
-    ).
+    ( RS > 0 -> R1 is RS - 1, retractall(roomba_stun(_)), assertz(roomba_stun(R1)) ; true ).
 
-/* Determine strategic phase & dynamic PDDL goal based on live world state */
-determine_desired_goal(phase2_contain, Goals, Desc) :-
-    gugu_at(MPos),
-    room_layer(MPos, floor),
-    ( carrying_item(dried_fish)
-    ; carrying_item(potato_chips)
-    ; \+ item_at(dried_fish, _)
-    ), !,
-    ( ( (MPos == kitchen_floor ; MPos == living_floor),
-        \+ is_gate_jammed(living_floor, tatami_floor) )
-    -> Goals = [gate_closed(living_floor, tatami_floor), gugu_contained],
-       Desc = 'Phase 2 (Containment + Seal G1 Escape Route)'
-    ;  Goals = [gugu_contained],
-       Desc = 'Phase 2 (Containment Mode: Scan & Scoop Gugu)'
-    ).
-
-determine_desired_goal(phase1_clean, [item_swept(dried_fish)], 'Phase 1 (Cleaning Mode: Vacuum Dried Fish Pack)') :-
-    item_at(dried_fish, _), !.
-
-determine_desired_goal(backup_secondary, [item_swept(potato_chips)], 'Secondary Target (Cleaning Mode: Vacuum Potato Chips)') :-
-    item_at(potato_chips, _), !.
-
-determine_desired_goal(backup_patrol, [], 'Patrol Mode (No reachable floor targets)').
-
-/* Obsolete Plan & Phase Evolution Detector */
-check_plan_replan_needed(OldPhase, NewPhase, _, Reason) :-
-    OldPhase \= NewPhase, !,
-    format(atom(Reason), 'Plan Evolution: ~w -> ~w', [OldPhase, NewPhase]).
-check_plan_replan_needed(_, backup_patrol, _, 'No floor target; local patrol') :- !.
-check_plan_replan_needed(_, _, [], 'Cached plan exhausted') :- !.
-check_plan_replan_needed(_, phase2_contain, Plan, 'Obsolete Plan: Gugu moved to a new room') :-
-    gugu_at(MPos),
-    member(contain_gugu(_, PlannedRoom), Plan),
-    PlannedRoom \= MPos, !.
-check_plan_replan_needed(_, phase2_contain, Plan, 'Obsolete Plan: Gate G1 seal needed') :-
-    gugu_at(MPos),
-    (MPos == kitchen_floor ; MPos == living_floor),
-    is_gate_open(living_floor, tatami_floor),
-    \+ is_gate_jammed(living_floor, tatami_floor),
-    \+ member(close_gate(_, living_floor, tatami_floor), Plan),
-    \+ member(close_gate(_, tatami_floor, living_floor), Plan), !.
-check_plan_replan_needed(_, _, Plan, 'Obsolete Plan: Smart Hub tripped OFFLINE — aborting to reboot Hub') :-
-    hub_status(offline),
-    \+ member(reboot_hub(_, _), Plan), !.
-check_plan_replan_needed(_, _, _, none).
-
-/* Execute next step of cached plan with strict live precondition validation */
-execute_next_validated_action(Phase, Goals, GoalDesc) :-
-    current_plan([NextAct | Rest]),
-    validate_pddl_action(NextAct, ValResult),
-    ( ValResult == valid
-    -> apply_pddl_action(NextAct, Narrative),
-       set_plan(Rest),
-       log_event(Narrative),
-       set_ai_trace(Phase, GoalDesc, 'VALID (Executed cached plan)', NextAct, Rest)
-    ;  ValResult = illegal(Why),
-       format(atom(FailMsg), '[Action Validation] Blocked illegal action ~w (~w). Triggering replan!', [NextAct, Why]),
-       log_event(FailMsg),
-       replan_with_backup(Phase, Goals, GoalDesc, Why)
-    ).
-
-/* Dynamic PDDL Replanning + Two-Tier Backup Plan Mechanism */
-replan_with_backup(backup_patrol, _, GoalDesc, Reason) :- !,
-    execute_local_backup_patrol(Reason, GoalDesc).
-
-replan_with_backup(Phase, Goals, GoalDesc, ReplanReason) :-
-    pddl_path('adversary_problem_live.pddl', LiveProb),
-    write_problem_pddl(LiveProb, Goals),
-    run_planner_safe(LiveProb, Result),
-    ( Result = plan([FirstAct | Rest])
-    -> validate_pddl_action(FirstAct, ValRes),
-       ( ValRes == valid
-       -> apply_pddl_action(FirstAct, Narrative),
-          set_plan(Rest),
-          length([FirstAct|Rest], Len),
-          format(atom(RMsg), '[HomeOS Replan] ~w -> Computed new ~w-step joint plan.', [ReplanReason, Len]),
-          log_event(RMsg),
-          log_event(Narrative),
-          set_ai_trace(Phase, GoalDesc, ReplanReason, FirstAct, Rest)
-       ;  ValRes = illegal(Why),
-          format(atom(VFail), '[Action Validation] Replanned action ~w blocked (~w). Entering backup patrol.', [FirstAct, Why]),
-          log_event(VFail),
-          execute_local_backup_patrol(Why, GoalDesc)
-       )
-    ;  /* NO SOLUTION -> Tier 1 Backup: fallback to simpler/secondary PDDL goal */
-       format(atom(NoSolMsg), '[No Solution] Primary goal (~w) unsolvable! Trying Backup Plan Tier 1...', [GoalDesc]),
-       log_event(NoSolMsg),
-       try_backup_tier1(Phase, ReplanReason)
-    ).
-
-/* Tier 1 Backup Plan: downgrade PDDL goal */
-try_backup_tier1(phase2_contain, _Reason) :-
-    gugu_at(MPos), room_layer(MPos, floor),
-    pddl_path('adversary_problem_live.pddl', LiveProb),
-    write_problem_pddl(LiveProb, [gugu_contained]),
-    run_planner_safe(LiveProb, plan([FirstAct | Rest])),
-    validate_pddl_action(FirstAct, valid), !,
-    retractall(ai_phase(_)), assertz(ai_phase(phase2_contain)),
-    apply_pddl_action(FirstAct, Narrative),
-    set_plan(Rest),
-    log_event('[Backup Tier 1] Dropped gate-seal subgoal -> direct capture plan succeeded!'),
-    log_event(Narrative),
-    set_ai_trace(phase2_contain, 'Backup Tier 1: Direct Capture', 'Primary No Solution -> Downgraded Goal', FirstAct, Rest).
-
-try_backup_tier1(_, _Reason) :-
-    item_at(potato_chips, _),
-    pddl_path('adversary_problem_live.pddl', LiveProb),
-    write_problem_pddl(LiveProb, [item_swept(potato_chips)]),
-    run_planner_safe(LiveProb, plan([FirstAct | Rest])),
-    validate_pddl_action(FirstAct, valid), !,
-    retractall(ai_phase(_)), assertz(ai_phase(backup_secondary)),
-    apply_pddl_action(FirstAct, Narrative),
-    set_plan(Rest),
-    log_event('[Backup Tier 1] Switched target to Crispy Potato Chips in Study Floor!'),
-    log_event(Narrative),
-    set_ai_trace(backup_secondary, 'Backup Tier 1: Sweep Potato Chips', 'Primary No Solution -> Secondary Target', FirstAct, Rest).
-
-try_backup_tier1(_, Reason) :-
-    /* Tier 2 Backup Plan: local Prolog heuristic & random patrol (NEVER crashes!) */
-    execute_local_backup_patrol(Reason, 'Backup Tier 2: Local Heuristic Patrol').
-
-execute_local_backup_patrol(Reason, GoalDesc) :-
-    retractall(ai_phase(_)), assertz(ai_phase(backup_patrol)),
-    set_plan([]),
-    ( drone_stun(0), hub_status(offline), drone_at(hallway)
-    -> retractall(hub_status(_)), assertz(hub_status(online)),
-       Act = reboot_hub(kumo_cam, hallway),
-       log_event('[Backup Tier 2] Kumo-Cam rebooted the offline Smart Hub in Hallway!')
-    ;  drone_stun(0), drone_at(DPos)
-    -> findall(Next, air_link(DPos, Next), AirNeighbors),
-       random_member(Pick, AirNeighbors),
-       retractall(drone_at(_)), assertz(drone_at(Pick)),
-       Act = patrol_drone(kumo_cam, DPos, Pick),
-       format(atom(Msg), '[Backup Tier 2] Kumo-Cam autonomously patrolled from ~w to ~w.', [DPos, Pick]),
-       log_event(Msg)
-    ;  roomba_stun(0), hub_status(online), roomba_at(RPos)
-    -> findall(Next, roomba_passable_neighbor(RPos, Next), FloorNeighbors),
-       ( FloorNeighbors \= []
-       -> random_member(Pick, FloorNeighbors),
-          retractall(roomba_at(_)), assertz(roomba_at(Pick)),
-          Act = patrol_roomba(maru_bot, RPos, Pick),
-          format(atom(Msg), '[Backup Tier 2] Maru-Bot rolled on fallback patrol from ~w to ~w.', [RPos, Pick]),
-          log_event(Msg)
-       ;  Act = idle_wait,
-          log_event('[Backup Tier 2] HomeOS robots paused awaiting path clearance.')
-       )
-    ;  Act = stunned_idle,
-       log_event('[Backup Tier 2] Both HomeOS units are temporarily stunned and rebooting.')
-    ),
-    set_ai_trace(backup_patrol, GoalDesc, Reason, Act, []).
+reported_target(penguin(Room)) :-
+    reported_gugu(Room), !.
+reported_target(snack(Item, Room)) :-
+    roomba_at(From),
+    findall(Distance-Id-Place, (
+        reported_food(Id, Place),
+        route_to(roomba_route_link, From, Place, Route),
+        length(Route, Distance)
+    ), Options),
+    sort(Options, [_-Item-Room|_]).
 
 roomba_passable_neighbor(From, To) :- floor_link(From, To).
 roomba_passable_neighbor(From, To) :- gate_link(From, To), is_gate_open(From, To).
+roomba_near(Room) :-
+    roomba_at(BotRoom),
+    roomba_near_position(Room, BotRoom).
+
+roomba_near_position(Room, BotRoom) :-
+    ( Room == BotRoom ; floor_link(Room, BotRoom) ; gate_link(Room, BotRoom) ).
+
+roomba_route_link(From, To) :- roomba_passable_neighbor(From, To).
+roomba_route_link(From, To) :-
+    gate_link(From, To), is_gate_closed(From, To), \+ is_gate_jammed(From, To).
+
+route_to(Link, From, To, Route) :-
+    shortest_route(Link, [From-[]], [], To, Reverse),
+    reverse(Reverse, Route).
+
+shortest_route(_, [To-Path|_], _, To, Path) :- !.
+shortest_route(Link, [Room-Path|Queue], Seen, To, Result) :-
+    ( memberchk(Room, Seen)
+    -> shortest_route(Link, Queue, Seen, To, Result)
+    ;  findall(Next-[Next|Path], call(Link, Room, Next), Steps),
+       append(Queue, Steps, Pending),
+       shortest_route(Link, Pending, [Room|Seen], To, Result)
+    ).
+
+survey_goal(Room) :-
+    drone_at(Here),
+    findall(Last-Rank-Candidate, (
+        ( Candidate = Here ; air_link(Here, Candidate) ),
+        ( last_survey(Candidate, Last) -> true ; Last = -1 ),
+        ( room_layer(Candidate, floor) -> Rank = 0 ; Rank = 1 )
+    ), Options),
+    sort(Options, [_-_-Room|_]).
+
+drone_turn :-
+    drone_stun(S), S > 0, !,
+    record_ai(search, 'Drone survey', 'Drone blinded', wait(drone), []).
+drone_turn :-
+    reported_target(Target),
+    pursuit_plan(Target, [Action|Rest]),
+    drone_action(Action),
+    validate_pddl_action(Action, valid), !,
+    execute_pursuit_action(Target, Action, Rest, 'Drone assists the joint plan').
+drone_turn :-
+    survey_goal(Room),
+    ( turn_number(1), current_plan([Action]), survey_action(Room, Action),
+      validate_pddl_action(Action, valid)
+    -> Status = 'Executed default plan'
+    ;  plan_goal(surveyed(Room), Action, [], valid)
+    -> Status = 'Planned survey'
+    ;  drone_at(Here),
+       ( Here == Room -> Action = scan_room(kumo_cam, Room)
+       ; Action = fly_and_scan(kumo_cam, Here, Room) ),
+       validate_pddl_action(Action, valid),
+       Status = 'Local survey fallback'
+    ),
+    apply_pddl_action(Action, Msg),
+    log_event(Msg),
+    set_plan([]),
+    record_ai(search, 'Drone searches and reports observations', Status, Action, []).
+
+survey_action(Room, scan_room(_, Room)).
+survey_action(Room, fly_and_scan(_, _, Room)).
+drone_action(Action) :- survey_action(_, Action).
+drone_action(open_gate(_, _, _)).
+
+vacuum_turn(Target) :-
+    roomba_stun(S), S > 0, !,
+    pursuit_trace(Target, 'Maru-Bot wheels jammed', wait(vacuum), []).
+vacuum_turn(Target) :-
+    ( pursuit_plan(Target, [Cached|Queued]), next_pursuit_step_valid(Cached)
+    -> Action = Cached, Rest = Queued, Status = 'Executed cached joint plan'
+    ;  clear_pursuit_plan,
+       target_goal(Target, Goal),
+       plan_goal(Goal, Action, Rest, valid)
+    -> Status = 'Replanned from latest reports'
+    ;  fallback_vacuum_action(Target, Action)
+    -> Rest = [], Status = 'Local route to reported target'
+    ;  Action = wait(vacuum), Rest = [], Status = 'No reachable route to reported target'
+    ),
+    ( drone_action(Action)
+    -> save_pursuit_plan(Target, [Action|Rest]),
+       pursuit_trace(Target, 'Waiting for Drone route support', wait(vacuum), [Action|Rest])
+    ;  Action = wait(vacuum)
+    -> pursuit_trace(Target, Status, Action, [])
+    ;  execute_pursuit_action(Target, Action, Rest, Status)
+    ).
+
+next_pursuit_step_valid(Action) :-
+    ( drone_action(Action), drone_stun(S), S > 0
+    -> true
+    ;  validate_pddl_action(Action, valid)
+    ).
+
+target_goal(penguin(Room), checked_penguin(Room)).
+target_goal(snack(Item, _), item_swept(Item)).
+
+plan_goal(Goal, Action, Rest, Result) :-
+    pddl_path('adversary_problem_live.pddl', Path),
+    write_problem_pddl(Path, [Goal]),
+    run_planner_safe(Path, plan([Action|Rest])),
+    validate_pddl_action(Action, Result).
+
+fallback_vacuum_action(Target, Action) :-
+    target_room(Target, Room),
+    roomba_at(From),
+    route_to(roomba_passable_neighbor, From, Room, Route),
+    ( Route == []
+    -> ( Target = penguin(_) -> Action = check_penguin(maru_bot, Room)
+       ; Target = snack(Item, _), Action = vacuum_item(maru_bot, Item, Room) )
+    ;  Route = [Next|_],
+       ( floor_link(From, Next) -> Action = move_roomba_free(maru_bot, From, Next)
+       ; Action = move_roomba_gated(maru_bot, From, Next) )
+    ),
+    validate_pddl_action(Action, valid).
+
+target_room(penguin(Room), Room).
+target_room(snack(_, Room), Room).
+
+execute_pursuit_action(Target, Action, Rest, Status) :-
+    save_pursuit_plan(Target, Rest),
+    apply_pddl_action(Action, Msg),
+    log_event(Msg),
+    ( pursuit_plan(Target, Remaining) -> true ; Remaining = [] ),
+    pursuit_trace(Target, Status, Action, Remaining).
+
+save_pursuit_plan(Target, Actions) :-
+    retractall(pursuit_plan(_, _)),
+    assertz(pursuit_plan(Target, Actions)),
+    set_plan(Actions).
+
+clear_pursuit_plan :-
+    retractall(pursuit_plan(_, _)),
+    set_plan([]).
+
+pursuit_trace(penguin(Room), Status, Action, Rest) :-
+    format(atom(Goal), 'Pursue last reported Gugu sighting in ~w', [Room]),
+    record_ai(pursuit, Goal, Status, Action, Rest).
+pursuit_trace(snack(Item, Room), Status, Action, Rest) :-
+    format(atom(Goal), 'Collect reported ~w in ~w', [Item, Room]),
+    record_ai(collect, Goal, Status, Action, Rest).
+
+record_ai(Phase, Goal, Status, Action, Rest) :-
+    retractall(ai_phase(_)), assertz(ai_phase(Phase)),
+    set_ai_trace(Phase, Goal, Status, Action, Rest).
 
 /* ============================================================================
- * 7. STRICT PRECONDITION VALIDATOR & ACTION EXECUTOR (ALL 9 PDDL ACTIONS)
+ * 7. PDDL ACTION VALIDATION AND EXECUTION
  * ============================================================================ */
 
-validate_pddl_action(fly_drone(_, From, To), Result) :- !,
-    ( drone_stun(S), S > 0 -> Result = illegal('Kumo-Cam Drone is blinded')
-    ; \+ drone_at(From)    -> Result = illegal('Kumo-Cam is no longer at expected room')
+validate_pddl_action(_, illegal('Smart Hub is OFFLINE')) :-
+    hub_status(offline), !.
+
+validate_pddl_action(fly_and_scan(_, From, To), Result) :- !,
+    ( drone_stun(S), S > 0 -> Result = illegal('Drone blinded')
+    ; \+ drone_at(From)    -> Result = illegal('Drone is no longer at expected room')
     ; \+ air_link(From, To)-> Result = illegal('No air corridor between rooms')
     ; Result = valid
     ).
@@ -972,98 +1076,120 @@ validate_pddl_action(open_gate(_, R1, R2), Result) :- !,
     ; Result = valid
     ).
 
-validate_pddl_action(close_gate(_, R1, R2), Result) :- !,
-    ( drone_stun(S), S > 0      -> Result = illegal('Kumo-Cam Drone is blinded')
-    ; \+ drone_at(R1)           -> Result = illegal('Kumo-Cam is not at gate room')
-    ; \+ gate_link(R1, R2)      -> Result = illegal('No smart gate here')
-    ; \+ is_gate_open(R1, R2)   -> Result = illegal('Smart gate is already closed')
-    ; is_gate_jammed(R1, R2)    -> Result = illegal('Smart gate is physically JAMMED')
-    ; \+ hub_status(online)     -> Result = illegal('Smart Hub is OFFLINE')
-    ; Result = valid
-    ).
-
 validate_pddl_action(scan_room(_, R), Result) :- !,
-    ( drone_stun(S), S > 0 -> Result = illegal('Kumo-Cam Drone is blinded')
-    ; \+ hub_status(online)-> Result = illegal('Smart Hub is OFFLINE (scanner disabled)')
-    ; \+ drone_at(R)       -> Result = illegal('Kumo-Cam is not in target room')
-    ; room_scanned(R)      -> Result = illegal('Room is already scanned')
+    ( drone_stun(S), S > 0 -> Result = illegal('Drone blinded')
+    ; \+ drone_at(R)       -> Result = illegal('Drone is not in target room')
     ; Result = valid
     ).
 
-validate_pddl_action(vacuum_item(_, Item, R), Result) :- !,
-    ( roomba_stun(S), S > 0 -> Result = illegal('Maru-Bot wheels are jammed')
-    ; \+ hub_status(online) -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
-    ; \+ roomba_at(R)       -> Result = illegal('Maru-Bot is not in target room')
-    ; \+ item_at(Item, R)   -> Result = illegal('Target snack was already taken by Gugu!')
-    ; \+ room_scanned(R)    -> Result = illegal('Room scan lock lost (needs Kumo-Cam)')
-    ; Result = valid
-    ).
-
-validate_pddl_action(contain_gugu(_, R), Result) :- !,
-    ( roomba_stun(S), S > 0 -> Result = illegal('Maru-Bot wheels are jammed')
-    ; \+ hub_status(online) -> Result = illegal('Smart Hub is OFFLINE (Maru-Bot halted)')
-    ; \+ roomba_at(R)       -> Result = illegal('Maru-Bot is not in target room')
-    ; \+ gugu_at(R)        -> Result = illegal('Gugu already fled the room!')
-    ; gugu_hidden(true)    -> Result = illegal('Gugu is hidden in a celadon teacup cover!')
-    ; \+ room_scanned(R)    -> Result = illegal('Room scan lock lost (needs Kumo-Cam)')
-    ; Result = valid
-    ).
-
-validate_pddl_action(reboot_hub(_, R), Result) :- !,
-    ( drone_stun(S), S > 0  -> Result = illegal('Kumo-Cam Drone is blinded')
-    ; \+ drone_at(R)        -> Result = illegal('Kumo-Cam is not at Hallway')
-    ; R \== hallway         -> Result = illegal('Smart Hub is only in Hallway')
-    ; \+ hub_status(offline)-> Result = illegal('Smart Hub is already online')
-    ; Result = valid
-    ).
+validate_pddl_action(vacuum_item(_, Item, Room), Result) :- !,
+    validate_vacuum_visit(snack(Item, Room), Room, Result).
+validate_pddl_action(check_penguin(_, Room), Result) :- !,
+    validate_vacuum_visit(penguin(Room), Room, Result).
 
 validate_pddl_action(Unknown, illegal(Msg)) :-
     format(atom(Msg), 'Unrecognized PDDL action: ~w', [Unknown]).
 
+/* Arrival permits a local check. An empty room invalidates the report;
+   it never reveals where the target actually went. */
+validate_vacuum_visit(Target, Room, Result) :-
+    ( roomba_stun(S), S > 0  -> Result = illegal('Maru-Bot wheels jammed')
+    ; \+ reported_target(Target) -> Result = illegal('Target report no longer active')
+    ; \+ roomba_at(Room)     -> Result = illegal('Maru-Bot is not in target room')
+    ; Result = valid
+    ).
+
 /* Apply validated PDDL action to Prolog KB */
-apply_pddl_action(fly_drone(_, From, To), Msg) :- !,
+apply_pddl_action(fly_and_scan(_, From, To), Msg) :- !,
     retractall(drone_at(_)), assertz(drone_at(To)),
-    format(atom(Msg), '[Kumo-Cam] Hovered smoothly from ~w to ~w.', [From, To]).
+    format(atom(Move), '[Kumo-Cam] Flew from ~w to ~w.', [From, To]),
+    log_event(Move),
+    scan_for_targets(To, Msg).
 
 apply_pddl_action(move_roomba_free(_, From, To), Msg) :- !,
-    retractall(roomba_at(_)), assertz(roomba_at(To)),
-    format(atom(Msg), '[Maru-Bot] Rolled across the floor from ~w to ~w.', [From, To]).
-
+    move_roomba(From, To, Msg).
 apply_pddl_action(move_roomba_gated(_, From, To), Msg) :- !,
-    retractall(roomba_at(_)), assertz(roomba_at(To)),
-    format(atom(Msg), '[Maru-Bot] Glided through the open smart gate from ~w to ~w.', [From, To]).
+    move_roomba(From, To, Msg).
 
 apply_pddl_action(open_gate(_, R1, R2), Msg) :- !,
     set_gate_state(R1, R2, open),
     format(atom(Msg), '[Kumo-Cam] BEEP! Remotely OPENED the smart pet-gate (~w <-> ~w) for Maru-Bot!', [R1, R2]).
 
-apply_pddl_action(close_gate(_, R1, R2), Msg) :- !,
-    set_gate_state(R1, R2, closed),
-    adjust_alert(10),
-    format(atom(Msg), '[Kumo-Cam] BEEP-LOCK! Remotely CLOSED smart pet-gate (~w <-> ~w) to cut off Gugu''s escape!', [R1, R2]).
+apply_pddl_action(scan_room(_, Room), Msg) :- !,
+    scan_for_targets(Room, Msg).
 
-apply_pddl_action(scan_room(_, R), Msg) :- !,
-    ( room_scanned(R) -> true ; assertz(room_scanned(R)) ),
-    adjust_alert(15),
-    format(atom(Msg), '[Kumo-Cam] Swept a glowing cyan scan cone over ~w! Target coordinates locked for Maru-Bot.', [R]).
+apply_pddl_action(vacuum_item(_, Item, Room), Msg) :- !,
+    retractall(reported_food(Item, Room)),
+    clear_pursuit_plan,
+    ( \+ food_protected(Item), retract(item_at(Item, Room))
+    -> assertz(roomba_cargo(Item)),
+       format(atom(Msg), '[Maru-Bot] Stored ~w from ~w. Use any gadget successfully to release it.', [Item, Room])
+    ;  format(atom(Msg), '[Maru-Bot] ~w is no longer available in ~w. Report cleared.', [Item, Room])
+    ),
+    roomba_collision(Room).
 
-apply_pddl_action(vacuum_item(_, Item, R), Msg) :- !,
-    retractall(item_at(Item, R)),
-    item_spec(Item, Name, _, _, _),
-    format(atom(Msg), '[Maru-Bot] WHOOSH! Vacuumed ~w right off ~w!', [Name, R]),
-    retractall(game_status(_)),
-    format(atom(LoseMsg), 'DEFEAT (Snack Vacuumed)! Maru-Bot vacuumed the ~w in ~w before Gugu could save it.', [Name, R]),
-    assertz(game_status(lost(LoseMsg))).
+apply_pddl_action(check_penguin(_, Room), Msg) :- !,
+    ( visible_penguin(Room)
+    -> roomba_collision(Room),
+       format(atom(Msg), '[Maru-Bot] Reached Gugu in ~w.', [Room])
+    ;  retractall(reported_gugu(Room)),
+       clear_pursuit_plan,
+       format(atom(Msg), '[Maru-Bot] No sign of Gugu in ~w. Report cleared.', [Room])
+    ).
 
-apply_pddl_action(contain_gugu(_, R), Msg) :- !,
-    format(atom(Msg), '[Maru-Bot] BOOP! Gently scooped Gugu into the Humane Pet Catch-Box in ~w!', [R]),
-    retractall(game_status(_)),
-    format(atom(LoseMsg), 'DEFEAT (Gently Caught)! Guided by Kumo-Cam''s scan lock, Maru-Bot scooped Gugu into the Catch-Box in ~w.', [R]),
-    assertz(game_status(lost(LoseMsg))).
+move_roomba(From, To, Msg) :-
+    retractall(roomba_at(_)), assertz(roomba_at(To)),
+    refresh_contact,
+    format(atom(Msg), '[Maru-Bot] Rolled from ~w to ~w.', [From, To]),
+    roomba_collision(To).
 
-apply_pddl_action(reboot_hub(_, hallway), Msg) :- !,
-    retractall(hub_status(_)), assertz(hub_status(online)),
-    Msg = '[Kumo-Cam] Reached the Hallway breaker and REBOOTED the HomeOS Smart Hub back online!'.
+visible_penguin(Room) :-
+    gugu_at(Room),
+    gugu_hidden(false).
+
+roomba_collision(Room) :-
+    ( visible_penguin(Room), \+ roomba_contact
+    -> assertz(roomba_contact),
+       apply_collision_damage(Damage),
+       format(atom(Msg), '[Maru-Bot] Collided with Gugu in ~w. ~w', [Room, Damage]),
+       log_event(Msg)
+    ;  true
+    ).
+
+scan_for_targets(Room, Msg) :-
+    turn_number(Turn),
+    retractall(last_survey(Room, _)),
+    assertz(last_survey(Room, Turn)),
+    ( visible_penguin(Room)
+    -> retractall(reported_gugu(_)),
+       assertz(reported_gugu(Room)),
+       drone_sighting_alert(AlertGain),
+       adjust_alert(AlertGain),
+       take_enemy_damage,
+       format(atom(Sight), '[Kumo-Cam] Spotted Gugu in ~w! Alert +~w. -4 stamina.', [Room, AlertGain]),
+       log_event(Sight)
+    ;  retract(reported_gugu(Room))
+    -> format(atom(Lost), '[Kumo-Cam] Lost sight of Gugu in ~w. Report cleared.', [Room]),
+       log_event(Lost)
+    ;  true
+    ),
+    forall(item_spec(Item, _, _, supply, _), survey_food(Item, Room)),
+    format(atom(Msg), '[Kumo-Cam] Surveyed ~w.', [Room]).
+
+survey_food(Item, Room) :-
+    ( item_at(Item, Room), \+ food_protected(Item)
+    -> ( reported_food(Item, Room)
+       -> true
+       ;  retractall(reported_food(Item, _)),
+          assertz(reported_food(Item, Room)),
+          format(atom(Msg), '[Kumo-Cam] Reported ~w in ~w to Maru-Bot.', [Item, Room]),
+          log_event(Msg)
+       )
+    ;  retract(reported_food(Item, Room))
+    -> format(atom(Msg), '[Kumo-Cam] ~w no longer available in ~w. Report cleared.', [Item, Room]),
+       log_event(Msg)
+    ;  true
+    ).
 
 /* ============================================================================
  * 8. DYNAMIC PDDL PROBLEM GENERATOR & CROSS-PLATFORM PYPERPLAN RUNNER
@@ -1115,32 +1241,11 @@ write_problem_stream(Out, Goals) :-
     ( drone_stun(0)  -> format(Out, '        (drone_ready kumo_cam)~n', []) ; true ),
     ( roomba_stun(0) -> format(Out, '        (roomba_ready maru_bot)~n', []) ; true ),
 
-    /* Room scan status (complementary positive predicates) */
-    forall((room_layer(R, L), L \== nest), (
-        ( room_scanned(R)
-        -> format(Out, '        (room_scanned ~w)~n', [R])
-        ;  format(Out, '        (room_unscanned ~w)~n', [R])
-        )
-    )),
-
-    /* Hub power status */
-    format(Out, '        (hub_at hallway)~n', []),
-    ( hub_status(online)
-    -> format(Out, '        (hub_online)~n', [])
-    ;  format(Out, '        (hub_offline)~n', [])
-    ),
-
-    /* Floor supplies */
-    forall((item_at(I, R), (I == dried_fish ; I == potato_chips)),
-           format(Out, '        (item_at ~w ~w)~n', [I, R])),
-
-    /* Mouse snapshot if visible on a floor room */
-    gugu_at(MPos),
-    ( (room_layer(MPos, floor), gugu_hidden(false))
-    -> format(Out, '        (gugu_at ~w)~n', [MPos])
-    ;  true
-    ),
-    format(Out, '        (gugu_free)~n', []),
+    /* Only share observed locations. A fresh survey goal models where
+       to look, with observations resolved against the live world in Prolog. */
+    ( hub_status(online) -> format(Out, '        (hub_online)~n', []) ; true ),
+    forall(reported_food(I, R), format(Out, '        (reported_food ~w ~w)~n', [I, R])),
+    forall(reported_gugu(R), format(Out, '        (reported_gugu ~w)~n', [R])),
     format(Out, '    )~n~n', []),
 
     /* Dynamic Goal block */
@@ -1150,10 +1255,10 @@ write_problem_stream(Out, Goals) :-
 
 write_goal_term(Out, item_swept(I)) :- !,
     format(Out, '            (item_swept ~w)~n', [I]).
-write_goal_term(Out, gugu_contained) :- !,
-    format(Out, '            (gugu_contained)~n', []).
-write_goal_term(Out, gate_closed(A, B)) :- !,
-    format(Out, '            (gate_closed ~w ~w)~n', [A, B]).
+write_goal_term(Out, checked_penguin(Room)) :- !,
+    format(Out, '            (checked_penguin ~w)~n', [Room]).
+write_goal_term(Out, surveyed(Room)) :- !,
+    format(Out, '            (surveyed ~w)~n', [Room]).
 
 /* Cross-platform Pyperplan invocation (auto-detects PATH / python -m pyperplan) */
 run_planner_safe(ProblemFile, Result) :-
@@ -1269,14 +1374,14 @@ draw_ascii_map :-
     format('         [Hallw ~w]-----[Tatmi ~w]................+~n', [B_HW, B_TF]),
     format('          (~w)            |~n', [HubB]),
     format(' [NEST]                    [Den   ~w]  (Safe Home Base)~n', [B_MB]),
-    write(' Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  *=Scanned  $=Snack'), nl,
+    write(' Legend: G=Gugu  D=Kumo-Cam  R=Maru-Bot  !=Reported target  $=Snack'), nl,
     write('================================================================'), nl.
 
 node_badge(Room, Badge) :-
     ( gugu_at(Room)  -> C1 = 'G' ; C1 = '.' ),
     ( drone_at(Room)  -> C2 = 'D' ; C2 = '.' ),
     ( roomba_at(Room) -> C3 = 'R' ; C3 = '.' ),
-    ( room_scanned(Room) -> C4 = '*' ; C4 = '.' ),
+    ( (reported_gugu(Room); reported_food(_, Room)) -> C4 = '!' ; C4 = '.' ),
     ( (item_at(dried_fish, Room) ; item_at(potato_chips, Room)) -> C5 = '$' ; C5 = '.' ),
     atomic_list_concat([C1, C2, C3, C4, C5], Badge).
 
@@ -1290,7 +1395,8 @@ print_hud :-
     delivered_items(Del), ai_phase(Phase),
     format(' Turn: ~w | Homeowner in: ~w turns | Stamina: ~w/~w | Carry: ~w/~wg | Alert: ~w%~n',
            [TN, TL, St, MaxS, W, MaxW, Al]),
-    format(' Delivered to Den: ~w | HomeOS Mode: ~w~n', [Del, Phase]).
+    findall(Item, roomba_cargo(Item), Cargo),
+    format(' Delivered to Den: ~w | Maru-Bot cargo: ~w | HomeOS Mode: ~w~n', [Del, Cargo, Phase]).
 
 print_room_details :-
     gugu_at(Here),

@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "PATH=%APPDATA%\Python\Python314\Scripts;%PATH%"
 
 set "SWIPL_EXE="
 where swipl >nul 2>nul && set "SWIPL_EXE=swipl"
@@ -8,7 +9,7 @@ if not defined SWIPL_EXE if exist "%LOCALAPPDATA%\Programs\swipl\bin\swipl.exe" 
 if not defined SWIPL_EXE if exist "%ProgramFiles%\swipl\bin\swipl.exe" set "SWIPL_EXE=%ProgramFiles%\swipl\bin\swipl.exe"
 
 if not defined SWIPL_EXE (
-    echo [ERROR] SWI-Prolog (swipl.exe) not found!
+    echo [ERROR] SWI-Prolog swipl.exe not found!
     echo Please install SWI-Prolog from https://www.swi-prolog.org/Download.html
     pause
     exit /b 1

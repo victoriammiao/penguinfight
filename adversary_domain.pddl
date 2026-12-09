@@ -24,34 +24,28 @@
         (drone_ready ?d - drone)
         (roomba_ready ?b - roomba)
 
-        ;; Room scan status (Drone must scan before Roomba can vacuum or contain)
-        (room_scanned ?r - room)
-        (room_unscanned ?r - room)
-
-        ;; Smart hub power status (needed for Drone to open/close smart gates)
-        (hub_at ?r - room)
         (hub_online)
-        (hub_offline)
 
-        ;; Target snacks & Gugu Penguin snapshot
-        (item_at ?i - item ?r - room)
+        ;; Facts from Drone reports, never ground truth from unvisited rooms.
+        (reported_food ?i - item ?r - room)
+        (reported_gugu ?r - room)
+        (surveyed ?r - room)
+        (checked_penguin ?r - room)
         (item_swept ?i - item)
-        (gugu_at ?r - room)
-        (gugu_free)
-        (gugu_contained)
     )
 
-    ;; 1. Kumo-Cam Drone flies between connected air zones (floor and high shelves)
-    (:action fly_drone
+    (:action fly_and_scan
         :parameters (?d - drone ?from ?to - room)
         :precondition (and
             (at_drone ?d ?from)
             (air_link ?from ?to)
+            (hub_online)
             (drone_ready ?d)
         )
         :effect (and
             (not (at_drone ?d ?from))
             (at_drone ?d ?to)
+            (surveyed ?to)
         )
     )
 
@@ -105,85 +99,31 @@
         )
     )
 
-    ;; 5. Drone closes an open smart pet-gate to cut off Gugu's escape route
-    (:action close_gate
-        :parameters (?d - drone ?r1 ?r2 - room)
-        :precondition (and
-            (at_drone ?d ?r1)
-            (gate_link ?r1 ?r2)
-            (gate_open ?r1 ?r2)
-            (gate_ok ?r1 ?r2)
-            (hub_online)
-            (drone_ready ?d)
-        )
-        :effect (and
-            (not (gate_open ?r1 ?r2))
-            (not (gate_open ?r2 ?r1))
-            (gate_closed ?r1 ?r2)
-            (gate_closed ?r2 ?r1)
-        )
-    )
-
-    ;; 6. Drone scans a room to provide target lock for Roomba (requires Smart Hub)
     (:action scan_room
         :parameters (?d - drone ?r - room)
-        :precondition (and
-            (at_drone ?d ?r)
-            (room_unscanned ?r)
-            (hub_online)
-            (drone_ready ?d)
-        )
-        :effect (and
-            (not (room_unscanned ?r))
-            (room_scanned ?r)
-        )
+        :precondition (and (at_drone ?d ?r) (hub_online) (drone_ready ?d))
+        :effect (surveyed ?r)
     )
 
-    ;; 7. Roomba vacuums a target snack in a Drone-scanned room (requires Smart Hub)
     (:action vacuum_item
         :parameters (?b - roomba ?i - item ?r - room)
         :precondition (and
             (at_roomba ?b ?r)
-            (item_at ?i ?r)
-            (room_scanned ?r)
+            (reported_food ?i ?r)
             (hub_online)
             (roomba_ready ?b)
         )
-        :effect (and
-            (not (item_at ?i ?r))
-            (item_swept ?i)
-        )
+        :effect (and (not (reported_food ?i ?r)) (item_swept ?i))
     )
 
-    ;; 8. Roomba gently scoops Gugu into the humane catch-box (requires Smart Hub)
-    (:action contain_gugu
+    (:action check_penguin
         :parameters (?b - roomba ?r - room)
         :precondition (and
             (at_roomba ?b ?r)
-            (gugu_at ?r)
-            (gugu_free)
-            (room_scanned ?r)
+            (reported_gugu ?r)
             (hub_online)
             (roomba_ready ?b)
         )
-        :effect (and
-            (not (gugu_free))
-            (gugu_contained)
-        )
-    )
-
-    ;; 9. Drone reboots the Smart Hub after Gugu trips the hallway breaker
-    (:action reboot_hub
-        :parameters (?d - drone ?r - room)
-        :precondition (and
-            (at_drone ?d ?r)
-            (hub_at ?r)
-            (hub_offline)
-            (drone_ready ?d)
-        )
-        :effect (and
-            (not (hub_offline))
-            (hub_online)
-        )
+        :effect (checked_penguin ?r)
     )
 )

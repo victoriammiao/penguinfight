@@ -12,16 +12,15 @@
 
 **Gugu Penguin: HomeOS Heist** is a 3D turn-based stealth & puzzle adventure powered by **SWI-Prolog**, **PDDL STRIPS classical planning (Pyperplan)**, and **Three.js**.
 
-The homeowner has just stepped out for **24 turns**. You play as **Gugu**, a tiny penguin-hoodie chibi sneaking out of her cozy cedar den beneath a sunlit Japanese tatami house to rescue her favorite midnight snacks before the **HomeOS** smart-home AI—coordinating an airborne **Kumo-Cam Drone** and a ground-patrolling **Maru-Bot Roomba**—sweeps them away or scoops Gugu into the Catch-Box.
+The homeowner has just stepped out for **24 turns**. You play as **Gugu**, a tiny penguin-hoodie chibi sneaking out of her cozy cedar den beneath a sunlit Japanese tatami house to rescue her favorite midnight snacks before the **HomeOS** smart-home AI—coordinating an airborne **Kumo-Cam Drone** and a ground-patrolling **Maru-Bot Roomba**—stores the snacks or wears Gugu out.
 
 ### Key Highlights
 - **Native SWI-Prolog + 3D Web UI**: SWI-Prolog runs both the full Prolog knowledge base and the embedded HTTP/JSON server (`gugu_web_ui.pl`)—zero Node.js or external backend required, with all Three.js & model assets bundled locally for 100% offline play.
 - **Live Multi-Agent PDDL Planning**: Kumo-Cam and Maru-Bot share **1 joint STRIPS action per turn** computed live via Pyperplan, featuring precondition validation, dynamic replanning, phase evolution, and unsolvable-plan fallback.
-- **Dual Victory Paths**:
-  - **Main Goal (Winter Stash)**: Deliver both the **Dried Fish Pack (`180g`, Kitchen)** and **Crispy Potato Chips (`80g`, Study)** back to Gugu's Den.
-  - **Alt Goal (Smart Shutdown)**: Craft a **Switch Hook (`15g`)** to trip the **Hallway Smart Hub** offline and secure the **Dried Fish Pack** in Gugu's Den (skipping the Chips!).
+- **Victory**: Deliver both the **Dried Fish Pack (180g, Kitchen)** and **Crispy Potato Chips (80g, Study)** to the Den before the homeowner returns.
+- **Smart Hub Shutdown**: Use a **Switch Hook** in the Hallway to permanently stop both robots, open unjammed gates, and release stored snacks. The homeowner countdown keeps running.
 - **Realistic Gram Weight & Tactical Stealth**: Carrying over `150g` (such as the `180g` Dried Fish Pack) blocks climbing high shelves and squeezing through the metal HVAC duct, forcing a tense ground-floor escape using gadgets and probabilistic celadon-teacup stealth (`Hide`).
-- **Kingdom Rush–Style Comic Cutscenes & Cartoon SFX**: Auto-playing 2×2 hand-drawn opening comic strip, illustrated Victory/Defeat ending cards, procedural Web Audio cartoon SFX (with mute toggle), plus a 4-slide visual controls guide (`?`) and an automatic `/intro.mp4` video slot.
+- **Kingdom Rush–Style Comic Cutscenes & Cartoon SFX**: Auto-playing 2×2 hand-drawn opening comic strip, illustrated Victory/Defeat ending cards, procedural Web Audio cartoon SFX (with mute toggle), plus a five-page visual guide with gadget instructions (`?`) and an automatic `/intro.mp4` video slot.
 
 ---
 
@@ -39,7 +38,7 @@ game/
 ├── FBXLoader.js             # Three.js FBX model loader
 ├── GLTFLoader.js            # Three.js GLTF/GLB optional loader
 ├── fflate.min.js            # Binary decompression dependency for FBXLoader
-├── guide/                   # 13 real-engine 16:9 visual screenshots for the 4-slide controls guide
+├── guide/                   # 13 real-engine 16:9 visual screenshots for the visual guide
 │   ├── snack_fish.jpg       # Slide 01: Dried Fish Pack (180g)
 │   ├── snack_chips.jpg      # Slide 01: Crispy Potato Chips (80g)
 │   ├── hub_step1_parts.jpg  # Slide 02: Collect Paperclip & Rubber Band
@@ -138,38 +137,38 @@ Common Prolog CLI commands: `n.`, `s.`, `e.`, `w.`, `up.`, `down.`, `take(Item).
 ### Realistic Weight System & Crafting Recipes
 - **Max Carry Limit**: `300g` &nbsp;|&nbsp; **Climb & Metal Duct Limit**: `150g` (marked at `50%` on the Carry bar).
 - **Heavy Movement Penalty**: Carrying `> 150g` costs `2` Stamina per step and lowers `Hide` stealth odds (`P = clamp(0.88 - 0.002 × Weight - 0.003 × Alert, 0.25, 0.90)`).
-- **Conservation of Mass**: Every crafted gadget weighs the exact sum of its materials and costs `0` AI turns (`-1` Stamina).
+- **Conservation of Mass**: Every crafted gadget weighs the exact sum of its materials and costs `0` AI turns (`-1` Stamina). After successful use, its materials return to their original pickup locations.
 
 | Item / Gadget | Weight | Category | Location / Recipe & Effect |
 | :--- | :---: | :---: | :--- |
-| **Dried Fish Pack** (`dried_fish`) | `180g` | Supply | Kitchen Floor — exceeds `150g` climb/duct limit; triggers HomeOS Phase 2 containment on pickup. |
+| **Dried Fish Pack** (`dried_fish`) | `180g` | Supply | Kitchen Floor — exceeds `150g` climb/duct limit. |
 | **Crispy Potato Chips** (`potato_chips`) | `80g` | Supply | Study Floor — munching a chip on pickup restores `+3` net Stamina. |
 | **Bent Paperclip** (`paperclip`) | `10g` | Material | Tatami Floor |
 | **Soft Cotton Tuft** (`cotton_tuft`) | `10g` | Material | Sofa Top |
 | **Elastic Rubber Band** (`rubber_band`) | `5g` | Material | Hallway |
 | **Shiny Foil Wrapper** (`foil_scrap`) | `5g` | Material | Kitchen Counter |
-| **Flash Decoy Marble** (`flash_decoy`) | `10g` | Gadget | `foil_scrap + rubber_band` — blinds Kumo-Cam for 2 turns & clears room scan lock. |
+| **Flash Decoy Marble** (`flash_decoy`) | `10g` | Gadget | `foil_scrap + rubber_band` — blinds Kumo-Cam for 2 turns and resets Alert to 0. |
 | **Breaker Switch Hook** (`switch_hook`) | `15g` | Gadget | `paperclip + rubber_band` — trips **Hallway Smart Hub** offline, or manually toggles an adjacent unjammed gate. |
-| **Wheel & Gate Jammer** (`wheel_jammer`) | `20g` | Gadget | `cotton_tuft + paperclip` — stuns nearby Maru-Bot for 2 turns, or permanently wedges a closed smart gate. |
+| **Wheel & Gate Jammer** (`wheel_jammer`) | `20g` | Gadget | `cotton_tuft + paperclip` — stuns nearby Maru-Bot for 2 turns, or permanently wedges a smart gate in its current position. |
 
 ### Controls (Web UI)
 - **Keyboard** executes immediately; **Mouse** uses a **1-click preview, 2-click confirm** safety guard to prevent misclicks.
 - `W A S D`: Move North / West / South / East &nbsp;|&nbsp; `Q / E`: Climb Up / Descend
 - `F`: Take selected item or Deliver snacks in Den &nbsp;|&nbsp; `Tab`: Cycle multiple items in the same room
 - `B`: Open Pouch & Quick Craft drawer &nbsp;|&nbsp; `H`: Celadon Teacup Stealth Hide &nbsp;|&nbsp; `R` / `Space`: Rest
-- `V`: Toggle Camera View (Room Follow ↔ Full-House Overview) &nbsp;|&nbsp; `?`: Reopen the 4-Slide Visual Guide
+- `V`: Toggle Camera View (Room Follow ↔ Full-House Overview) &nbsp;|&nbsp; `?`: Reopen the visual guide
 
 ---
 
 ## AI Planning Architecture (Prolog × PDDL STRIPS)
 
-HomeOS uses a pure-STRIPS PDDL model ([adversary_domain.pddl](adversary_domain.pddl)) with complementary positive predicates (`gate_open`/`gate_closed`, `room_scanned`/`room_unscanned`, `hub_online`/`hub_offline`) and **9 cooperative actions**:
-`fly_drone`, `move_roomba_free`, `move_roomba_gated`, `open_gate`, `close_gate`, `scan_room`, `vacuum_item`, `contain_gugu`, and `reboot_hub`.
+HomeOS uses a [STRIPS planning domain](adversary_domain.pddl). At the start, Pyperplan plans a Drone survey. Kumo-Cam can fly and scan its destination in the same turn. It reports visible Gugu or eligible snacks based on what it finds there. The planner receives those reports rather than actual hidden locations.
 
-1. **Cooperative Multi-Agent Plan Execution**: Maru-Bot cannot open closed smart gates or scan rooms alone—Pyperplan synthesizes joint plans where Kumo-Cam flies ahead to open Gate G2 and scan `kitchen_floor` so Maru-Bot can sweep `dried_fish`.
-2. **Precondition Validation & Dynamic Replanning**: Before executing each queued step, Prolog validates all preconditions against live dynamic facts. Tripping the Hallway Hub offline invalidates `open_gate`/`scan_room` and forces an immediate replan routing Kumo-Cam back to `hallway` to execute `reboot_hub`.
-3. **Plan Evolution**: Picking up `dried_fish` dynamically switches HomeOS from `phase1_clean` (`(item_swept dried_fish)`) to `phase2_contain` (`(gugu_contained)` + closing Gate G1 to cut off Gugu's escape).
-4. **No-Solution Backup Plan**: Permanently wedging a critical gate or moving out of floor reach causes Pyperplan to return no solution; stale `.soln` files are cleaned before every solve and HomeOS smoothly transitions to `backup_patrol`.
+Once a target is reported, Maru-Bot acts next and alternates with Kumo-Cam. It prioritizes Gugu's last reported position, then the closest reachable reported snack. Kumo-Cam can open a gate as part of a joint route. Either robot can invalidate a stale report by checking that room. With no valid reports, Maru-Bot waits while Kumo-Cam searches.
+
+Alert starts at 0. The first Drone sighting adds 10 Alert and later sightings add 15. Every sighting costs 4 Stamina. A new collision costs 4 Stamina unless Gugu took robot damage in the previous two turns. A successful Hide prevents detection. When Pyperplan has no solution, HomeOS can fall back to a local survey or an open route to a reported target.
+
+Maru-Bot stores collected snacks. Any successful use of a crafted gadget releases all stored snacks in Maru-Bot's room. They cannot be vacuumed again for the next five player turns and must be rediscovered by Kumo-Cam after protection. The game ends if Gugu runs out of Stamina or time, or if a stored snack has no remaining means of recovery.
 
 Click **HomeOS PDDL Planner Live Inspector** at the bottom of the Web UI (collapsed by default) to inspect the live phase, goal, validation trace, and remaining PDDL action queue in real time.
 
