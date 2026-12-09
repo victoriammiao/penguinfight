@@ -942,26 +942,43 @@ window.MochiDiorama3D = (function () {
         console.info('[Gugu Model Loaded] original size:', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2), 'scale:', scale.toFixed(4));
     }
 
-    function tryLoadExternalGuguGLB(proceduralBody) {
-        // Priority 1: Load user's gugu.fbx (with embedded textures!) via FBXLoader
-        if (typeof THREE.FBXLoader !== 'undefined') {
-            const fbxLoader = new THREE.FBXLoader();
-            fbxLoader.load('/gugu.fbx', (obj) => {
-                mountLoadedGuguModel(obj, proceduralBody);
-            }, undefined, () => {
-                // Fallback Priority 2: gugu.glb via GLTFLoader
-                if (typeof THREE.GLTFLoader !== 'undefined') {
-                    new THREE.GLTFLoader().load('/gugu.glb', (gltf) => {
-                        mountLoadedGuguModel(gltf.scene, proceduralBody);
-                    }, undefined, () => {});
-                }
-            });
-            return;
-        }
-        if (typeof THREE.GLTFLoader !== 'undefined') {
-            new THREE.GLTFLoader().load('/gugu.glb', (gltf) => {
-                mountLoadedGuguModel(gltf.scene, proceduralBody);
-            }, undefined, () => {});
+    function loadTexturedGugu(Loader, path, modelFromAsset) {
+        return new Promise((resolve, reject) => {
+            const manager = new THREE.LoadingManager();
+            let model;
+            let failedAsset;
+            manager.onError = (url) => { failedAsset = url; };
+            // The model callback can run before its embedded images finish decoding.
+            manager.onLoad = () => {
+                if (failedAsset) reject(new Error('Could not load a Gugu model resource.'));
+                else resolve(model);
+            };
+            new Loader(manager).load(path, (asset) => {
+                model = modelFromAsset(asset);
+            }, undefined, reject);
+        });
+    }
+
+    async function loadGuguModel(proceduralBody) {
+        const loadingStatus = document.getElementById('guguModelLoading');
+        proceduralBody.visible = false;
+        if (loadingStatus) loadingStatus.hidden = false;
+        try {
+            let model;
+            if (THREE.FBXLoader) {
+                model = await loadTexturedGugu(THREE.FBXLoader, '/gugu.fbx', (asset) => asset)
+                    .catch(() => null);
+            }
+            if (!model && THREE.GLTFLoader) {
+                model = await loadTexturedGugu(THREE.GLTFLoader, '/gugu.glb', (asset) => asset.scene);
+            }
+            if (model) mountLoadedGuguModel(model, proceduralBody);
+            else proceduralBody.visible = true;
+        } catch (err) {
+            proceduralBody.visible = true;
+            console.warn('Could not load the textured Gugu model:', err);
+        } finally {
+            if (loadingStatus) loadingStatus.hidden = true;
         }
     }
 
@@ -1094,8 +1111,7 @@ window.MochiDiorama3D = (function () {
         proceduralBody.add(mMouseHead);
         mMouseBody.add(proceduralBody);
 
-        // Automatically replace procedural mesh if user drops ready-made gugu.glb into workspace!
-        tryLoadExternalGuguGLB(proceduralBody);
+        loadGuguModel(proceduralBody);
 
         // Carried 3D Dried Fish Pack tucked neatly on Gugu's back
         mMouseCheese = createDriedFishMesh();
