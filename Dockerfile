@@ -11,7 +11,8 @@ RUN apt-get update \
 ENV PATH="/opt/pyperplan/bin:${PATH}" PORT=10000
 WORKDIR /app
 
-COPY gugu_penguin.pl gugu_web_ui.pl adversary_domain.pddl adversary_problem.pddl ./
+COPY gugu_penguin.pl gugu_web_ui.pl adversary_domain.pddl ./
+COPY --chown=penguin:penguin adversary_problem.pddl ./
 COPY three.min.js fflate.min.js FBXLoader.js GLTFLoader.js diorama_3d.js gugu.fbx ./
 COPY guide/ guide/
 COPY story/ story/
