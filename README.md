@@ -83,45 +83,42 @@ game/
 
 ## How to Run
 
-### Option 1: 3D Visual Web UI (Recommended)
-
-Start directly from the project directory (`game/`):
+On Windows, run `start_game.bat` to open SWI-Prolog and launch the 3D game. Run the following command from the project directory to start manually.
 
 ```bash
-# Windows PowerShell / macOS / Linux (interactive SWI-Prolog prompt)
 swipl -s gugu_penguin.pl
 ```
 
-Then inside the SWI-Prolog prompt:
+Enter the following at the SWI-Prolog prompt.
 
 ```prolog
-?- start_web.          % Launches the 3D Web UI at http://localhost:8080
-?- start_web(8088).    % Optional: use a custom port
-?- stop_web.           % Stop the local HTTP server
+?- start.
 ```
 
-Or launch headlessly in one command:
+The browser and SWI-Prolog control the same game. If the browser does not open automatically, open the address printed by SWI-Prolog. Enter `start.` again to restart the same game. Enter `halt.` to exit.
+
+Common Prolog commands include `n.`, `s.`, `e.`, `w.`, `up.`, `down.`, `take(Item).`, `drop(Item).`, `deliver.`, `craft(Gadget).`, `use(Gadget).`, `hide.`, `rest.`, `inv.`, `look.`, and `help.`. Use `debug_on.` to see the HomeOS planning details each turn.
+
+### Follow the Render game from a terminal
+
+Open the Render game at https://penguinfight.onrender.com/ and run the following command in PowerShell from the project folder. This mode uses Python 3.
+
+```powershell
+.\start_game.bat render
+```
+
+The terminal displays changes to the shared online game. Press Ctrl+C to leave watch mode and enter commands such as `look.` or `up.`. Enter `watch.` to resume watching, or `quit.` to exit. Refresh the Render tab after sending a terminal action to see the updated state there. Everyone using the same Render game shares its progress.
+
+
+### Run the Web server on a specific port
+
+Use `start_web(8088).` at the SWI-Prolog prompt to select a port manually. Use `stop_web.` to stop the server.
 
 ```bash
 swipl -q -s gugu_penguin.pl -g "start_web(8080), thread_get_message(_)."
 ```
 
-Open **http://localhost:8080/** in any modern browser (Chrome, Edge, Firefox, Safari).
-
-> **Optional Opening Video Slot**: Place a custom `intro.mp4` file inside `game/` and the Web UI will automatically play it on first visit before transitioning to the controls briefing.
-
-### Option 2: Classic Terminal / CLI Mode
-
-```bash
-swipl -s gugu_penguin.pl
-```
-
-```prolog
-?- start.        % Print instructions, 2.5D ASCII map, and start playing
-?- debug_on.     % Show live HomeOS PDDL phase, validation status & plan queue each turn
-```
-
-Common Prolog CLI commands: `n.`, `s.`, `e.`, `w.`, `up.`, `down.`, `take(Item).`, `drop(Item).`, `deliver.`, `craft(Gadget).`, `use(Gadget).`, `hide.`, `rest.`, `inv.`, `look.`, `help.`.
+> To add an opening video, place an `intro.mp4` file in the project directory.
 
 ---
 
@@ -164,9 +161,9 @@ Common Prolog CLI commands: `n.`, `s.`, `e.`, `w.`, `up.`, `down.`, `take(Item).
 
 HomeOS uses a [STRIPS planning domain](adversary_domain.pddl). At the start, Pyperplan plans a Drone survey. Kumo-Cam can fly and scan its destination in the same turn. It reports visible Gugu or eligible snacks based on what it finds there. The planner receives those reports rather than actual hidden locations.
 
-Once a target is reported, Maru-Bot acts next and alternates with Kumo-Cam. It prioritizes Gugu's last reported position, then the closest reachable reported snack. Kumo-Cam can open a gate as part of a joint route. Either robot can invalidate a stale report by checking that room. With no valid reports, Maru-Bot waits while Kumo-Cam searches.
+Once a target is reported, Maru-Bot acts next and alternates with Kumo-Cam. It prioritizes Gugu's last reported position, then the closest reachable reported snack. On its turn, Kumo-Cam clears a blocked route for Maru-Bot or checks Gugu's last reported location. Either robot can invalidate a stale report by checking that room. With no valid reports, Maru-Bot waits while Kumo-Cam searches.
 
-Alert starts at 0. The first Drone sighting adds 10 Alert and later sightings add 15. Every sighting costs 4 Stamina. A new collision costs 4 Stamina unless Gugu took robot damage in the previous two turns. A successful Hide prevents detection. When Pyperplan has no solution, HomeOS can fall back to a local survey or an open route to a reported target.
+Alert starts at 0. The first Drone sighting adds 10 Alert and later sightings add 15. Every sighting costs 4 Stamina. A new collision costs 4 Stamina unless Gugu took robot damage in the previous two turns. A successful Hide prevents detection. When Pyperplan is unavailable or has no solution, HomeOS uses local routes and can coordinate opening an unjammed gate.
 
 Maru-Bot stores collected snacks. Any successful use of a crafted gadget releases all stored snacks in Maru-Bot's room. They cannot be vacuumed again for the next five player turns and must be rediscovered by Kumo-Cam after protection. The game ends if Gugu runs out of Stamina or time, or if a stored snack has no remaining means of recovery.
 

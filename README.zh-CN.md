@@ -83,44 +83,42 @@ game/
 
 ## 启动方式
 
-### 方式一：3D 网页可视化模式（推荐）
-
-在项目根目录 `game/` 下执行：
+Windows 下运行 `start_game.bat`，即可打开 SWI-Prolog 和 3D 游戏。也可以在项目目录运行下面的命令。
 
 ```bash
 swipl -s gugu_penguin.pl
 ```
 
-进入 SWI-Prolog 交互提示符后输入：
+然后在 SWI-Prolog 的 `?-` 提示符后输入下面的命令。
 
 ```prolog
-?- start_web.          % 启动 3D 网页端（默认端口 8080）
-?- start_web(8088).    % 可选：指定自定义端口
-?- stop_web.           % 关闭本地 Web 服务
+?- start.
 ```
 
-也可通过单条命令直接后台驻留启动：
+浏览器和 SWI-Prolog 共同控制同一局游戏。如果浏览器没有自动打开，就手动访问 SWI-Prolog 打印的网址。再次输入 `start.` 会重开这一局，输入 `halt.` 可以退出。
+
+常用指令有 `n.`、`s.`、`e.`、`w.`、`up.`、`down.`、`take(Item).`、`drop(Item).`、`deliver.`、`craft(Gadget).`、`use(Gadget).`、`hide.`、`rest.`、`inv.`、`look.`、`help.`。输入 `debug_on.` 可查看每回合的 HomeOS 规划详情。
+
+### 用终端跟进 Render 上的游戏
+
+打开 https://penguinfight.onrender.com/，在项目目录的 PowerShell 中运行下面的命令。联机模式需要 Python 3。
+
+```powershell
+.\start_game.bat render
+```
+
+终端会自动显示线上同一局的变化。按 Ctrl+C 可回到指令提示符，输入 `look.` 查看或输入 `up.` 等指令操作。输入 `watch.` 可继续观察，输入 `quit.` 可退出。用终端操作后，刷新 Render 网页即可看到最新状态。同一个 Render 游戏地址上的玩家共享进度。
+
+
+### 手动指定网页端口
+
+在 SWI-Prolog 中输入 `start_web(8088).` 可指定端口，输入 `stop_web.` 可停止网页服务。
 
 ```bash
 swipl -q -s gugu_penguin.pl -g "start_web(8080), thread_get_message(_)."
 ```
 
-随后在任意现代浏览器（Chrome / Edge / Firefox / Safari）打开 **http://localhost:8080/** 即可游玩。
-
-> **自定义开场视频扩展**：只需将视频命名为 `intro.mp4` 放入 `game/` 目录，首次打开页面将自动优先播放开场视频，播完后平滑衔接操作指南。
-
-### 方式二：经典终端纯文字模式（CLI）
-
-```bash
-swipl -s gugu_penguin.pl
-```
-
-```prolog
-?- start.        % 显示玩法说明、2.5D ASCII 宅邸地图并开始游戏
-?- debug_on.     % 开启每回合 HomeOS PDDL 规划阶段、校验状态与动作队列调试输出
-```
-
-常用 Prolog 指令：`n.`、`s.`、`e.`、`w.`、`up.`、`down.`、`take(Item).`、`drop(Item).`、`deliver.`、`craft(Gadget).`、`use(Gadget).`、`hide.`、`rest.`、`inv.`、`look.`、`help.`。
+> 如需添加开场视频，可将 `intro.mp4` 放在项目目录。
 
 ---
 
@@ -163,9 +161,9 @@ swipl -s gugu_penguin.pl
 
 HomeOS 使用 [STRIPS 规划域](adversary_domain.pddl)。开局由 Pyperplan 规划无人机巡查。无人机可以在同一回合飞到相邻房间并立即扫描，只有实际看到咕咕或零食才报告位置。规划器根据报告行动。
 
-发现目标后，扫地机器人先行动，然后和无人机轮流。它优先前往咕咕最后被发现的位置，其次前往最近的可达零食。无人机可以按联合计划协助开门。任一机器人在目标房间确认落空后可以清除旧报告。没有已知目标时，只有无人机继续搜索。
+发现目标后，Maru-Bot 下一回合行动，随后与 Kumo-Cam 交替。Maru-Bot 优先前往 Gugu 最后被看到的地点，其次才收集已报告且可达的零食。轮到 Kumo-Cam 时，它会协助打开挡路的门，或复查 Gugu 最后被看到的房间。机器人确认目标房间已经落空时会清除旧报告。没有有效报告时，Kumo-Cam 会继续巡逻。
 
-开局警戒值为 0。无人机首次发现咕咕时，警戒值加 10，之后每次发现加 15。每次被扫描发现都扣 4 点体力。受到机器人伤害后的两回合内，新的碰撞不扣体力。成功躲藏可避开扫描。当 Pyperplan 无法求解时，可暂用本地巡查或沿已打开的路线前往已报告目标。
+开局警戒值为 0。无人机首次发现咕咕时，警戒值加 10，之后每次发现加 15。每次被扫描发现都扣 4 点体力。受到机器人伤害后的两回合内，新的碰撞不扣体力。成功躲藏可避开扫描。Pyperplan 不可用或无解时，机器人会按本地路线行动，也能协作打开未卡住的门。
 
 吸走的零食进入储物盒。任意合成道具成功使用后，机器人会在自己的房间吐出全部零食。之后五个玩家回合内不能吸回，期满也要等无人机再次发现。体力耗尽、时间用尽，或确认被吸走的食物无法救回时，游戏失败。
 

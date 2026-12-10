@@ -5,8 +5,7 @@
  *
  * Usage:
  *   ?- [gugu_penguin].
- *   ?- start.       % Play in terminal (ASCII 2.5D map + full CLI commands)
- *   ?- start_web.   % Launch embedded visual Web UI at http://localhost:8080
+ *   ?- start.       % Start the terminal game and open its 3D Web UI
  * ============================================================================ */
 
 :- use_module(library(lists)).
@@ -305,12 +304,18 @@ set_gate_jammed(A, B) :-
  * ============================================================================ */
 
 start :-
-    init_world,
-    instructions,
-    render_cli_screen, !.
+    reset_game,
+    (   current_predicate(gugu_web_ui:start_local_game/0)
+    ->  catch(gugu_web_ui:start_local_game, Error, print_message(warning, Error))
+    ;   true
+    ).
 
 reset_game :-
-    start.
+    with_mutex(gugu_game, (
+        init_world,
+        instructions,
+        render_cli_screen
+    )), !.
 
 instructions :-
     nl,
@@ -323,8 +328,7 @@ instructions :-
     write('Avoid losing all your stamina or running out of turns. Any used gadget releases Maru-Bot cargo.'), nl,
     nl,
     write('Available Prolog commands:'), nl,
-    write('  start.               -- Start or restart the game.'), nl,
-    write('  start_web.           -- Launch visual 2.5D Web UI (localhost:8080).'), nl,
+    write('  start.               -- Start or restart the shared terminal and 3D game.'), nl,
     write('  n. s. e. w.          -- Move North / South / East / West.'), nl,
     write('  up.  down.           -- Climb to high furniture / descend to floor.'), nl,
     write('  take(Item).          -- Pick up an item (max carry 300g).'), nl,
@@ -379,8 +383,10 @@ inventory :- print_inventory, !.
 
 /* Wrapper used by both CLI and Web UI */
 do_player_cmd(Action) :-
-    execute_turn(Action, _Outcome),
-    render_cli_screen, !.
+    with_mutex(gugu_game, (
+        execute_turn(Action, _Outcome),
+        render_cli_screen
+    )), !.
 
 /* ============================================================================
  * 4. TURN ENGINE & PLAYER ACTIONS (LIST INVENTORY, ARITHMETIC, RANDOMNESS)
@@ -933,22 +939,52 @@ drone_turn :-
     validate_pddl_action(Action, valid), !,
     execute_pursuit_action(Target, Action, Rest, 'Drone assists the joint plan').
 drone_turn :-
+    reported_gugu(Room),
+    Target = penguin(Room),
+    fallback_vacuum_action(Target, Action),
+    drone_action(Action), !,
+    execute_pursuit_action(Target, Action, [], 'Drone clears the route to the last sighting').
+drone_turn :-
+    reported_gugu(Room), !,
+    ( plan_goal(surveyed(Room), Action, _, valid), survey_action(_, Action)
+    -> Status = 'Tracking last sighting'
+    ;  drone_survey_step(Room, Action),
+       Status = 'Local search toward last sighting'
+    ),
+    apply_pddl_action(Action, Msg),
+    log_event(Msg),
+    ( reported_gugu(Seen)
+    -> Target = penguin(Seen),
+       ( pursuit_plan(Target, Rest) -> true ; clear_pursuit_plan, Rest = [] ),
+       pursuit_trace(Target, Status, Action, Rest)
+    ;  clear_pursuit_plan,
+       record_ai(search, 'Gugu was not at the last reported location', Status, Action, [])
+    ).
+drone_turn :-
     survey_goal(Room),
     ( turn_number(1), current_plan([Action]), survey_action(Room, Action),
       validate_pddl_action(Action, valid)
     -> Status = 'Executed default plan'
     ;  plan_goal(surveyed(Room), Action, [], valid)
     -> Status = 'Planned survey'
-    ;  drone_at(Here),
-       ( Here == Room -> Action = scan_room(kumo_cam, Room)
-       ; Action = fly_and_scan(kumo_cam, Here, Room) ),
-       validate_pddl_action(Action, valid),
+    ;  drone_survey_step(Room, Action),
        Status = 'Local survey fallback'
     ),
     apply_pddl_action(Action, Msg),
     log_event(Msg),
     set_plan([]),
-    record_ai(search, 'Drone searches and reports observations', Status, Action, []).
+    ( reported_gugu(Seen)
+    -> pursuit_trace(penguin(Seen), Status, Action, [])
+    ;  record_ai(search, 'Drone searches and reports observations', Status, Action, [])
+    ).
+
+drone_survey_step(Room, Action) :-
+    drone_at(Here),
+    route_to(air_link, Here, Room, Route),
+    ( Route = [] -> Action = scan_room(kumo_cam, Room)
+    ; Route = [Next|_], Action = fly_and_scan(kumo_cam, Here, Next)
+    ),
+    validate_pddl_action(Action, valid).
 
 survey_action(Room, scan_room(_, Room)).
 survey_action(Room, fly_and_scan(_, _, Room)).
@@ -971,9 +1007,11 @@ vacuum_turn(Target) :-
     ),
     ( drone_action(Action)
     -> save_pursuit_plan(Target, [Action|Rest]),
+       log_event('[Maru-Bot] Waiting for Kumo-Cam to clear the route.'),
        pursuit_trace(Target, 'Waiting for Drone route support', wait(vacuum), [Action|Rest])
     ;  Action = wait(vacuum)
-    -> pursuit_trace(Target, Status, Action, [])
+    -> log_event('[Maru-Bot] Cannot reach the reported location.'),
+       pursuit_trace(Target, Status, Action, [])
     ;  execute_pursuit_action(Target, Action, Rest, Status)
     ).
 
@@ -995,15 +1033,28 @@ plan_goal(Goal, Action, Rest, Result) :-
 fallback_vacuum_action(Target, Action) :-
     target_room(Target, Room),
     roomba_at(From),
-    route_to(roomba_passable_neighbor, From, Room, Route),
-    ( Route == []
+    ( route_to(roomba_passable_neighbor, From, Room, Route)
+    -> true
+    ;  route_to(roomba_route_link, From, Room, Route)
+    ),
+    ( Route = []
     -> ( Target = penguin(_) -> Action = check_penguin(maru_bot, Room)
        ; Target = snack(Item, _), Action = vacuum_item(maru_bot, Item, Room) )
     ;  Route = [Next|_],
        ( floor_link(From, Next) -> Action = move_roomba_free(maru_bot, From, Next)
-       ; Action = move_roomba_gated(maru_bot, From, Next) )
+       ; is_gate_open(From, Next) -> Action = move_roomba_gated(maru_bot, From, Next)
+       ; drone_gate_support(From, Next, Action)
+       )
     ),
-    validate_pddl_action(Action, valid).
+    next_pursuit_step_valid(Action).
+
+drone_gate_support(From, To, Action) :-
+    drone_at(Here),
+    ( Here == From -> Action = open_gate(kumo_cam, From, To)
+    ; Here == To   -> Action = open_gate(kumo_cam, To, From)
+    ; route_to(air_link, Here, From, [Next|_]),
+      Action = fly_and_scan(kumo_cam, Here, Next)
+    ).
 
 target_room(penguin(Room), Room).
 target_room(snack(_, Room), Room).
@@ -1270,7 +1321,7 @@ run_planner_safe(ProblemFile, Result) :-
     -> append(PrefixArgs, ['-s', 'astar', '-H', 'hff', DomainFile, ProblemFile], Args),
        catch(
            ( setup_call_cleanup(
-                 process_create(Exe, Args, [stdout(null), stderr(pipe(Err)), process(PID)]),
+                 process_create(Exe, Args, [stdin(null), stdout(null), stderr(pipe(Err)), process(PID)]),
                  read_string(Err, _, _Stderr),
                  close(Err)
              ),

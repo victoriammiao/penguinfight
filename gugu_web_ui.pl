@@ -11,6 +11,7 @@
  * ============================================================================ */
 
 :- module(gugu_web_ui, [
+    start_local_game/0,
     start_web/0,
     start_web/1,
     stop_web/0,
@@ -22,6 +23,8 @@
 :- use_module(library(http/http_json)).
 :- use_module(library(http/http_parameters)).
 :- use_module(library(http/http_files)).
+:- use_module(library(socket), [tcp_socket/1, tcp_bind/2, tcp_listen/2, tcp_close_socket/1]).
+:- use_module(library(www_browser), [www_open_url/1]).
 
 :- dynamic web_port/1.
 
@@ -43,6 +46,34 @@
 web :- start_web.
 start_web :- start_web(8080).
 
+start_local_game :-
+    (   web_port(_)
+    ->  true
+    ;   catch(
+            (Port = 8080, start_local_web_server(Port)),
+            Error,
+            (   Error = error(socket_error(Code, _), _),
+                memberchk(Code, [eaddrinuse, wsaeaddrinuse, wsaeacces])
+            ->  start_local_web_server(Port)
+            ;   throw(Error)
+            )
+        ),
+        announce_web_server(Port),
+        format(atom(URL), 'http://127.0.0.1:~d/', [Port]),
+        ignore(catch(www_open_url(URL), _, fail))
+    ).
+
+start_local_web_server(Port) :-
+    tcp_socket(Socket),
+    catch(
+        (   tcp_bind(Socket, localhost:Port),
+            tcp_listen(Socket, 64),
+            http_server(http_dispatch, [port(localhost:Port), tcp_socket(Socket)])
+        ),
+        Error,
+        (tcp_close_socket(Socket), throw(Error))
+    ).
+
 start_web(Port) :-
     ( user:gugu_at(_) -> true ; user:init_world ),
     ( web_port(OldPort)
@@ -51,6 +82,9 @@ start_web(Port) :-
     ;  true
     ),
     http_server(http_dispatch, [port(Port)]),
+    announce_web_server(Port).
+
+announce_web_server(Port) :-
     assertz(web_port(Port)),
     nl,
     write('====================================================================='), nl,
@@ -737,6 +771,7 @@ web_page_html(Html) :-
 '  }',
 '];',
 'let currentState = null, lastRoomShown = null, bannerTimer = null;',
+'let gameRequests = Promise.resolve();',
 'let pickupIndex = 0, armedAction = null, armedTimer = null, toastTimer = null;',
 'let worldCardEls = {}, introIdx = 0, introChecked = false, lastEndStatus = "playing";',
 'let storyStep = 0, storyTimer = null, sfxMuted = false, audioCtx = null;',
@@ -1127,13 +1162,34 @@ web_page_html(Html) :-
 '  lastEndStatus = s.status_type;',
 '}',
 '',
-'async function fetchState(){ const r = await fetch("/api/state"); render(await r.json()); }',
-'async function sendAction(cmd, arg=""){',
-'  clearArmed();',
-'  const r = await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cmd,arg})});',
-'  render(await r.json());',
+'function requestGameState(path, options){',
+'  gameRequests = gameRequests.then(async () => {',
+'    const response = await fetch(path, options);',
+'    if(!response.ok) throw new Error(`Game request returned ${response.status}`);',
+'    const nextState = await response.json();',
+'    if(options.method === "POST"){',
+'      render(nextState);',
+'    } else if(JSON.stringify(nextState) !== JSON.stringify(currentState)){',
+'      clearArmed();',
+'      render(nextState);',
+'    }',
+'  }).catch(err => console.warn("Could not update the game:", err));',
+'  return gameRequests;',
 '}',
-'async function resetGame(){ clearArmed(); lastRoomShown = null; const r = await fetch("/api/reset",{method:"POST"}); render(await r.json()); }',
+'function fetchState(){ return requestGameState("/api/state", {cache:"no-store"}); }',
+'async function pollLocalGame(){',
+'  if(!document.hidden) await fetchState();',
+'  setTimeout(pollLocalGame, 400);',
+'}',
+'function sendAction(cmd, arg=""){',
+'  clearArmed();',
+'  return requestGameState("/api/action", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cmd,arg})});',
+'}',
+'function resetGame(){',
+'  clearArmed();',
+'  lastRoomShown = null;',
+'  return requestGameState("/api/reset", {method:"POST"});',
+'}',
 '',
 'window.addEventListener("keydown", (ev) => {',
 '  if(ev.target && (ev.target.tagName==="INPUT" || ev.target.tagName==="TEXTAREA")) return;',
@@ -1183,6 +1239,9 @@ web_page_html(Html) :-
 '',
 'if(window.MochiDiorama3D){ MochiDiorama3D.init(document.getElementById("diorama3dWrap"), clickRoom, onProjectAnchors); }',
 'fetchState();',
+'if(["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)){',
+'  setTimeout(pollLocalGame, 400);',
+'}',
 '</script>',
 '</body>',
 '</html>'
