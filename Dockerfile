@@ -8,7 +8,7 @@ RUN apt-get update \
     && useradd --system --user-group --no-create-home penguin \
     && install -d -o penguin -g penguin /app
 
-ENV PATH="/opt/pyperplan/bin:${PATH}" PORT=10000
+ENV LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH="/opt/pyperplan/bin:${PATH}" PORT=10000
 WORKDIR /app
 
 COPY gugu_penguin.pl gugu_web_ui.pl adversary_domain.pddl ./
