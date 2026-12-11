@@ -1,0 +1,75 @@
+﻿企鹅大战 · 游戏命令速查
+Gugu Penguin: HomeOS Heist
+
+网页终端
+打开 https://penguinfight.onrender.com/?terminal=1 后，在 Game Terminal 输入命令，按 Enter 或 Run。
+每行输入一条命令。下列命令都可以复制使用，括号里的名称写物品或道具的英文 ID。
+在终端输出区向上滚动可以查看本标签页的历史命令和结果。
+
+移动
+n.     往北
+s.     往南
+e.     往东
+w.     往西
+up.    向上，从小窝出来或爬到高处
+down.  向下，从高处下来或从榻榻米回小窝
+移动方向是否可用以当前房间的 Exits 为准。负重超过 150g 时，部分高处和通风管无法通过。
+
+查看
+look.          查看当前回合、房间、出口、体力和最新事件
+inv.           查看背包
+inventory.     与 inv. 相同
+help.          显示网页终端的命令说明
+instructions.  与 help. 相同
+
+拾取、放下和交付
+take(dried_fish).    捡小鱼干
+take(potato_chips).  捡薯片
+take(paperclip).     捡回形针
+take(rubber_band).   捡橡皮筋
+take(foil_scrap).    捡锡纸
+take(cotton_tuft).   捡棉絮
+drop(dried_fish).    放下小鱼干
+drop(Item).          将 Item 换成背包中要放下的物品或道具 ID
+take(Item).          将 Item 换成当前房间内要拾取的物品或道具 ID
+deliver.            回到 Gugu’s Den 后交付身上所有零食
+
+休息和躲藏
+rest.   休息一回合并恢复体力
+wait.   与 rest. 相同
+hide.   尝试利用地面的茶杯躲藏
+
+合成和使用
+craft(flash_decoy).    用 foil_scrap 和 rubber_band 合成闪光诱饵
+use(flash_decoy).      让 Kumo-Cam 失明 2 回合，并清零警戒值
+
+craft(wheel_jammer).   用 cotton_tuft 和 paperclip 合成车轮卡扣
+use(wheel_jammer).     在 Maru-Bot 附近卡住它的轮子，或在未卡住的智能门旁固定门当前的开关状态
+
+craft(switch_hook).    用 paperclip 和 rubber_band 合成开关钩
+use(switch_hook).      在 Hallway 关掉 Smart Hub。靠近未卡住的智能门时可以切换门的开关状态
+
+要先合成或拾到道具，背包里有该道具才能用。成功使用任一道具会让 Maru-Bot 放下收走的零食。
+
+初始位置
+dried_fish    Kitchen Floor    小鱼干
+potato_chips  Study Floor      薯片
+paperclip     Tatami Floor     回形针
+rubber_band   Hallway          橡皮筋
+foil_scrap    Kitchen Counter  锡纸
+cotton_tuft   Sofa Top         棉絮
+
+本地 SWI-Prolog 的额外命令
+加载 gugu_penguin.pl 后可输入：
+start.               开始或重开本地对局
+map.                 查看 2.5D 文字地图
+instructions.        查看本地操作说明
+debug_on.            开启 PDDL 规划跟踪
+debug_off.           关闭 PDDL 规划跟踪
+start_web.           在默认端口启动本地网页
+start_web(8088).     在指定端口启动本地网页
+stop_web.            停止本地网页服务
+set_pyperplan(Path). 设置 Pyperplan 可执行文件路径，Path 用单引号包住
+halt.                退出 SWI-Prolog
+
+网页上的重开在右上角的 Restart Expedition 按钮。
