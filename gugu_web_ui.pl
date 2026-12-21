@@ -26,6 +26,25 @@
 :- use_module(library(socket), [tcp_socket/1, tcp_bind/2, tcp_listen/2, tcp_close_socket/1]).
 :- use_module(library(www_browser), [www_open_url/1]).
 
+:- use_module(library(http/http_authenticate), [http_authorization_data/2]).
+
+% Protect every route on Render, including assets and the game API.
+private_dispatch(Request) :-
+    (   memberchk(path('/healthz'), Request)
+    ->  format('Content-type: text/plain~n~nok')
+    ;   (getenv('RENDER', _) ; getenv('PORT', _) ; getenv('GUGU_PASSWORD', _))
+    ->  (   getenv('GUGU_PASSWORD', Password),
+            atom_length(Password, N), N >= 20,
+            memberchk(authorization(Header), Request),
+            catch(http_authorization_data(Header, basic(gugu, Codes)), _, fail),
+            atom_codes(Password, Codes)
+        ->  format('Cache-Control: private, no-store~n'),
+            http_dispatch(Request)
+        ;   format('Status: 401 Unauthorized~nWWW-Authenticate: Basic realm="Gugu"~nCache-Control: no-store~nContent-type: text/plain~n~nAuthentication required.')
+        )
+    ;   http_dispatch(Request)
+    ).
+
 :- dynamic web_port/1.
 
 :- http_handler(root(.),               handle_index,      []).
@@ -68,7 +87,7 @@ start_local_web_server(Port) :-
     catch(
         (   tcp_bind(Socket, localhost:Port),
             tcp_listen(Socket, 64),
-            http_server(http_dispatch, [port(localhost:Port), tcp_socket(Socket)])
+            http_server(private_dispatch, [port(localhost:Port), tcp_socket(Socket)])
         ),
         Error,
         (tcp_close_socket(Socket), throw(Error))
@@ -81,7 +100,7 @@ start_web(Port) :-
        retractall(web_port(_))
     ;  true
     ),
-    http_server(http_dispatch, [port(Port)]),
+    http_server(private_dispatch, [port(Port)]),
     announce_web_server(Port).
 
 announce_web_server(Port) :-
