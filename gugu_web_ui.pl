@@ -34,7 +34,7 @@ private_dispatch(Request) :-
     ->  format('Content-type: text/plain~n~nok')
     ;   (getenv('RENDER', _) ; getenv('PORT', _) ; getenv('GUGU_PASSWORD', _))
     ->  (   getenv('GUGU_PASSWORD', Password),
-            atom_length(Password, N), N >= 20,
+            atom_length(Password, N), N >= 8,
             memberchk(authorization(Header), Request),
             catch(http_authorization_data(Header, basic(gugu, Codes)), _, fail),
             atom_codes(Password, Codes)
